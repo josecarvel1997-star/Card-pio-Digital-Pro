@@ -1,0 +1,186 @@
+'use server';
+
+import { redirect } from 'next/navigation';
+import { createClient } from '@/lib/supabase/server';
+import { revalidatePath } from 'next/cache';
+
+const slugify = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+const fail = (message: string): never => redirect(`/entrar?erro=${encodeURIComponent(message)}`);
+const failAt = (path: string, message: string): never => redirect(path + (path.includes('?') ? '&' : '?') + 'erro=' + encodeURIComponent(message));
+
+export async function signIn(formData: FormData) {
+  const email = String(formData.get('email') || '').trim().toLowerCase();
+  const password = String(formData.get('password') || '');
+  if (!email || !password) fail('Informe e-mail e senha.');
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signInWithPassword({ email, password });
+  if (error) fail('Não foi possível entrar. Confira seus dados e tente novamente.');
+  redirect('/painel');
+}
+
+export async function signUp(formData: FormData) {
+  const fullName = String(formData.get('name') || '').trim();
+  const email = String(formData.get('email') || '').trim().toLowerCase();
+  const password = String(formData.get('password') || '');
+  if (fullName.length < 2 || !email.includes('@') || password.length < 10) fail('Informe nome, e-mail válido e senha com pelo menos 10 caracteres.');
+  const supabase = await createClient();
+  const { error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName }, emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3100'}/auth/callback` } });
+  if (error) fail(error.message.includes('already registered') ? 'Este e-mail já está cadastrado.' : 'Não foi possível criar a conta. Tente novamente.');
+  redirect('/entrar?cadastro=confirmar');
+}
+
+export async function signOut() {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
+  redirect('/entrar');
+}
+
+export async function createEstablishment(formData: FormData) {
+  const supabase = await createClient();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
+  if (!claims) redirect('/entrar');
+  const name = String(formData.get('name') || '').trim();
+  const slug = slugify(String(formData.get('slug') || name));
+  const kind = String(formData.get('kind') || 'Restaurante');
+  const phone = String(formData.get('phone') || '').trim();
+  const description = String(formData.get('description') || '').trim();
+  if (name.length < 2 || slug.length < 3 || slug.length > 50) failAt('/painel', 'Confira o nome e o identificador público (3 a 50 caracteres).');
+  const { error } = await supabase.rpc('create_establishment', { p_name: name, p_slug: slug, p_kind: kind, p_phone: phone, p_description: description });
+  if (error) failAt('/painel', error.code === '23505' ? 'Esse identificador já está em uso. Escolha outro.' : 'Não foi possível cadastrar o estabelecimento.');
+  revalidatePath('/painel');
+  redirect('/painel');
+}
+
+function detectImage(bytes: Uint8Array): 'jpg' | 'png' | 'webp' | null {
+  if (bytes.length >= 3 && bytes[0] === 0xff && bytes[1] === 0xd8 && bytes[2] === 0xff) return 'jpg';
+  if (bytes.length >= 8 && bytes[0] === 0x89 && bytes[1] === 0x50 && bytes[2] === 0x4e && bytes[3] === 0x47) return 'png';
+  if (bytes.length >= 12 && String.fromCharCode(...bytes.slice(0, 4)) === 'RIFF' && String.fromCharCode(...bytes.slice(8, 12)) === 'WEBP') return 'webp';
+  return null;
+}
+
+export async function addProduct(formData: FormData) {
+  const supabase = await createClient();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
+  if (!claims) redirect('/entrar');
+  const establishmentId = String(formData.get('establishment_id') || '');
+  const productFail = (message: string): never => failAt('/painel?estabelecimento=' + encodeURIComponent(establishmentId), message);
+  const name = String(formData.get('name') || '').trim();
+  const categoryName = String(formData.get('category') || '').trim();
+  const description = String(formData.get('description') || '').trim();
+  const priceText = String(formData.get('price') || '').replace(',', '.');
+  const price = Number(priceText);
+  if (!/^[\da-f-]{36}$/i.test(establishmentId) || name.length < 1 || name.length > 120 || !Number.isFinite(price) || price <= 0 || price > 99999999) productFail('Confira os dados e o preço do produto.');
+
+  const { data: membership } = await supabase.from('establishment_members').select('establishment_id').eq('establishment_id', establishmentId).eq('user_id', claims.sub).maybeSingle();
+  if (!membership) productFail('Você não tem acesso a este estabelecimento.');
+
+  let categoryId: string | null = null;
+  if (categoryName) {
+    const { data: category, error: categoryError } = await supabase.from('categories').upsert({ establishment_id: establishmentId, name: categoryName.slice(0, 70) }, { onConflict: 'establishment_id,name' }).select('id').single();
+    if (categoryError || !category) productFail('Não foi possível salvar a categoria.');
+    categoryId = category!.id;
+  }
+
+  const photo = formData.get('image');
+  let imagePath: string | null = null;
+  if (photo instanceof File && photo.size > 0) {
+    if (photo.size > 5 * 1024 * 1024) productFail('A foto deve ter no máximo 5 MB.');
+    const bytes = new Uint8Array(await photo.arrayBuffer());
+    const ext = detectImage(bytes);
+    if (!ext) productFail('Envie uma imagem JPEG, PNG ou WebP válida.');
+    const productId = crypto.randomUUID();
+    imagePath = `${establishmentId}/${productId}.${ext}`;
+    const { error: uploadError } = await supabase.storage.from('product-images').upload(imagePath, bytes, { contentType: ext === 'jpg' ? 'image/jpeg' : `image/${ext}`, upsert: false });
+    if (uploadError) productFail('Não foi possível enviar a imagem. Confira a configuração do Storage e tente novamente.');
+    const { error: insertError } = await supabase.from('products').insert({ id: productId, establishment_id: establishmentId, category_id: categoryId, name, description, price: price.toFixed(2), image_path: imagePath, is_available: formData.get('is_available') === 'on' });
+    if (insertError) {
+      await supabase.storage.from('product-images').remove([imagePath]);
+      productFail('Não foi possível salvar o produto.');
+    }
+  } else {
+    const { error } = await supabase.from('products').insert({ establishment_id: establishmentId, category_id: categoryId, name, description, price: price.toFixed(2), is_available: formData.get('is_available') === 'on' });
+    if (error) productFail('Não foi possível salvar o produto.');
+  }
+  revalidatePath('/painel');
+  revalidatePath('/menu/[slug]', 'page');
+}
+
+export async function deleteProduct(formData: FormData) {
+  const supabase = await createClient();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
+  if (!claims) redirect('/entrar');
+  const productFail = (message: string): never => failAt('/painel?estabelecimento=' + encodeURIComponent(String(formData.get('establishment_id') || '')), message);
+  const establishmentId = String(formData.get('establishment_id') || '');
+  const productId = String(formData.get('product_id') || '');
+  if (!/^[\da-f-]{36}$/i.test(establishmentId) || !/^[\da-f-]{36}$/i.test(productId)) productFail('Produto inválido.');
+  const { data: product } = await supabase.from('products').select('id,image_path').eq('id', productId).eq('establishment_id', establishmentId).maybeSingle();
+  if (!product) productFail('Produto não encontrado ou sem permissão.');
+  const { error } = await supabase.from('products').delete().eq('id', productId).eq('establishment_id', establishmentId);
+  if (error) productFail('Não foi possível excluir o produto.');
+  if (product!.image_path) await supabase.storage.from('product-images').remove([product!.image_path]);
+  revalidatePath('/painel');
+  revalidatePath('/menu/[slug]', 'page');
+}
+
+export async function updateEstablishment(formData: FormData) {
+  const supabase = await createClient();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
+  if (!claims) redirect('/entrar');
+  const settingFail = (message: string): never => failAt('/painel/estabelecimento?estabelecimento=' + encodeURIComponent(String(formData.get('establishment_id') || '')), message);
+  const id = String(formData.get('establishment_id') || '');
+  const name = String(formData.get('name') || '').trim();
+  const slug = slugify(String(formData.get('slug') || name));
+  const kind = String(formData.get('kind') || '').trim();
+  const phone = String(formData.get('phone') || '').trim();
+  const description = String(formData.get('description') || '').trim();
+  if (!/^[\da-f-]{36}$/i.test(id) || name.length < 2 || slug.length < 3 || slug.length > 50) settingFail('Confira o nome e o endereço do cardápio.');
+  const { error } = await supabase.from('establishments').update({ name, slug, kind, phone, description }).eq('id', id);
+  if (error) settingFail(error.code === '23505' ? 'Esse endereço já está em uso por outro estabelecimento.' : 'Não foi possível atualizar os dados.');
+  revalidatePath('/painel');
+  revalidatePath('/menu/[slug]', 'page');
+}
+
+export async function updateProduct(formData: FormData) {
+  const supabase = await createClient();
+  const { data: claimsData } = await supabase.auth.getClaims();
+  const claims = claimsData?.claims;
+  if (!claims) redirect('/entrar');
+  const productFail = (message: string): never => failAt('/painel/produtos/' + encodeURIComponent(String(formData.get('product_id') || '')) + '?estabelecimento=' + encodeURIComponent(String(formData.get('establishment_id') || '')), message);
+  const establishmentId = String(formData.get('establishment_id') || '');
+  const productId = String(formData.get('product_id') || '');
+  const name = String(formData.get('name') || '').trim();
+  const description = String(formData.get('description') || '').trim();
+  const price = Number(String(formData.get('price') || '').replace(',', '.'));
+  if (!/^[\da-f-]{36}$/i.test(establishmentId) || !/^[\da-f-]{36}$/i.test(productId) || name.length < 1 || name.length > 120 || !Number.isFinite(price) || price <= 0 || price > 99999999) productFail('Confira os dados e o preço do produto.');
+  const { data: old } = await supabase.from('products').select('id,image_path').eq('id', productId).eq('establishment_id', establishmentId).maybeSingle();
+  if (!old) productFail('Produto não encontrado ou sem permissão.');
+  const photo = formData.get('image');
+  let newPath = old!.image_path;
+  let uploadedPath: string | null = null;
+  if (photo instanceof File && photo.size > 0) {
+    if (photo.size > 5 * 1024 * 1024) productFail('A foto deve ter no máximo 5 MB.');
+    const bytes = new Uint8Array(await photo.arrayBuffer());
+    const ext = detectImage(bytes);
+    if (!ext) productFail('Envie uma imagem JPEG, PNG ou WebP válida.');
+    uploadedPath = `${establishmentId}/${productId}-${crypto.randomUUID()}.${ext}`;
+    const { error: uploadError } = await supabase.storage.from('product-images').upload(uploadedPath, bytes, { contentType: ext === 'jpg' ? 'image/jpeg' : `image/${ext}`, upsert: false });
+    if (uploadError) productFail('Não foi possível enviar a imagem. Tente novamente.');
+    newPath = uploadedPath;
+  } else if (formData.get('remove_image') === 'on') newPath = null;
+  const { error } = await supabase.from('products').update({ name, description, price: price.toFixed(2), image_path: newPath, is_available: formData.get('is_available') === 'on' }).eq('id', productId).eq('establishment_id', establishmentId);
+  if (error) {
+    if (uploadedPath) await supabase.storage.from('product-images').remove([uploadedPath]);
+    productFail('Não foi possível atualizar o produto.');
+  }
+  if (old!.image_path && old!.image_path !== newPath) await supabase.storage.from('product-images').remove([old!.image_path]);
+  revalidatePath('/painel');
+  revalidatePath('/menu/[slug]', 'page');
+}
+
+
+
+
