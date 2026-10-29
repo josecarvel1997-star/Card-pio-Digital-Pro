@@ -51,3 +51,7 @@ O banco e o fluxo de autenticação precisam ser verificados em um projeto Supab
 ## Evolução do produto
 
 A implantação comercial e a sequência de módulos planejados estão em [ROADMAP.md](ROADMAP.md). Os recursos descritos como futuros não estão disponíveis no sistema atual.
+
+## Prévia navegável dos módulos
+
+Abra `index.html` e escolha uma área na seção “Conheça as áreas do sistema”. As páginas `pdv-demo.html`, `cozinha-demo.html`, `pedido-opcoes-demo.html`, `mesas-demo.html`, `relatorios-demo.html` e `equipamentos-demo.html` são protótipos locais com interações de demonstração. Elas não persistem dados nem acionam hardware; o aplicativo Next.js mantém seu fluxo real de cadastro, produtos, imagens e cardápio.
