@@ -47,3 +47,7 @@ pnpm build
 ```
 
 O banco e o fluxo de autenticação precisam ser verificados em um projeto Supabase de desenvolvimento com credenciais próprias. A chave pública é segura para uso no cliente somente em conjunto com as políticas RLS da migração.
+
+## Evolução do produto
+
+A implantação comercial e a sequência de módulos planejados estão em [ROADMAP.md](ROADMAP.md). Os recursos descritos como futuros não estão disponíveis no sistema atual.
