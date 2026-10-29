@@ -55,3 +55,5 @@ A implantação comercial e a sequência de módulos planejados estão em [ROADM
 ## Prévia navegável dos módulos
 
 Abra `index.html` e escolha uma área na seção “Conheça as áreas do sistema”. As páginas `pdv-demo.html`, `cozinha-demo.html`, `pedido-opcoes-demo.html`, `mesas-demo.html`, `relatorios-demo.html` e `equipamentos-demo.html` são protótipos locais com interações de demonstração. Elas não persistem dados nem acionam hardware; o aplicativo Next.js mantém seu fluxo real de cadastro, produtos, imagens e cardápio.
+
+As prévias também incluem `cadastros-demo.html` (clientes, estoque e fornecedores) e `financeiro-demo.html` (contas a pagar e a receber). São interfaces demonstrativas; não salvam lançamentos.
