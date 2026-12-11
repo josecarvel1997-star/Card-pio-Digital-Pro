@@ -89,7 +89,7 @@ export function ImportMenuAI({ establishmentId, establishmentName }: { establish
   </section>;
 
   return <div className="ai-import-flow">
-    <header className="ai-import-heading"><Link href={`/painel?estabelecimento=${establishmentId}`}><ArrowLeft size={16}/> Voltar ao painel</Link><span className="ai-import-badge"><Sparkles size={13}/> IMPORTAÇÃO ASSISTIDA</span><h1>Importar cardápio com IA</h1><p>Envie o cardápio que você já usa. A IA organiza os produtos para você revisar antes de publicar.</p></header>
+    <header className="ai-import-heading"><Link href={`/painel?estabelecimento=${establishmentId}#novo-produto`}><ArrowLeft size={16}/> Voltar ao cadastro de produtos</Link><span className="ai-import-badge"><Sparkles size={13}/> IMPORTAÇÃO ASSISTIDA</span><h1>Importar cardápio com IA</h1><p>Envie o cardápio que você já usa. A IA organiza os produtos para você revisar antes de publicar.</p></header>
 
     <ol className="ai-import-steps" aria-label="Etapas da importação">
       <li className={phase === 'upload' ? 'active' : 'done'}><span>1</span><b>Enviar arquivo</b></li><li className={phase === 'review' ? 'active' : phase === 'upload' ? '' : 'done'}><span>2</span><b>Revisar produtos</b></li><li><span>3</span><b>Confirmar</b></li>
