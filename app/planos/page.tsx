@@ -17,7 +17,7 @@ const plans = [
     suffix: '/ unidade / mês',
     description: 'Para organizar atendimento e pedidos em um só fluxo.',
     items: ['Tudo do Cardápio', 'Pedidos e observações', 'Fila de preparo para cozinha', 'PDV, mesas e comandas'],
-    note: 'Módulos liberados conforme entram em operação.',
+    note: 'Organize pedidos, preparo e atendimento em cada unidade.',
     featured: true,
   },
   {
@@ -26,7 +26,7 @@ const plans = [
     suffix: '/ unidade / mês',
     description: 'Mais controle da rotina, dos custos e dos resultados do negócio.',
     items: ['Tudo do Operação', 'Estoque e fornecedores', 'Cadastro de clientes', 'Contas e relatórios financeiros'],
-    note: 'Módulos liberados conforme entram em operação.',
+    note: 'Acompanhe os dados e a rotina administrativa do negócio.',
     featured: false,
   },
 ];
@@ -47,7 +47,7 @@ export default function PlansPage() {
       <span className="plans-eyebrow"><Sparkles size={14}/> PLANOS PARA CADA MOMENTO DO SEU NEGÓCIO</span>
       <h1>Comece com o essencial.<br/><em>Amplie quando precisar.</em></h1>
       <p>Uma plataforma para vários estabelecimentos. Escolha os recursos para cada unidade e evolua sua operação no seu ritmo.</p>
-      <div className="plans-promise"><Check size={16}/><span><b>Planos de operação por unidade.</b> Sua conta pode reunir estabelecimentos do mesmo proprietário.</span></div><p className="plans-timing">Cardápio: pagamento único. Operação, Gestão e Rede: mensalidades opcionais; os módulos entram conforme ficam disponíveis.</p>
+      <div className="plans-promise"><Check size={16}/><span><b>Planos por unidade.</b> Reúna os estabelecimentos do mesmo proprietário em uma única conta e escolha o plano de cada operação.</span></div><p className="plans-timing">O Cardápio é pagamento único. Operação, Gestão e Rede são cobrados mensalmente por unidade.</p>
     </section>
 
     <section className="ml-access">
@@ -57,7 +57,7 @@ export default function PlansPage() {
     </section>
 
     <section className="plans-section" id="planos">
-      <div className="plans-section-title"><div><span className="plans-label">ESCOLHA COMO CRESCER</span><h2>Pagamento único e planos mensais</h2><p>O Cardápio é pagamento único. Operação, Gestão e Rede são planos mensais opcionais.</p></div><span className="per-unit"><Layers3 size={15}/> Multiestabelecimento</span></div>
+      <div className="plans-section-title"><div><span className="plans-label">ESCOLHA COMO CRESCER</span><h2>Pagamento único e planos mensais</h2><p>Comece apresentando seu cardápio e escolha os recursos para organizar atendimento e gestão de cada unidade.</p></div><span className="per-unit"><Layers3 size={15}/> Multiestabelecimento</span></div>
       <div className="plans-grid">
         {plans.map((plan) => <article className={`plan-card${plan.featured ? ' plan-featured' : ''}`} key={plan.name}>
           {plan.featured && <div className="plan-ribbon">MAIS ESCOLHIDO</div>}
@@ -75,7 +75,7 @@ export default function PlansPage() {
 
     <section className="assisted-card"><div className="assisted-icon"><Wrench size={19}/></div><div><span className="plans-label">PREFERE COMEÇAR COM AJUDA?</span><h2>Implantação assistida opcional</h2><p>A equipe Elevo pode ajudar a organizar o cadastro inicial do cardápio. O serviço é contratado separadamente; o valor depende da quantidade de produtos e do trabalho necessário.</p></div><span className="assisted-tag">OPCIONAL</span></section>
 
-    <section className="plans-faq"><h2>Feito para acompanhar sua operação</h2><div className="plans-faq-grid"><article><b>Vários estabelecimentos</b><p>Administre lojas diferentes pela mesma conta, mantendo cada cardápio separado.</p></article><article><b>Expansão por etapas</b><p>PDV, cozinha, mesas, estoque e gestão entram nos planos quando cada módulo estiver pronto para uso.</p></article><article><b>Equipamentos sob demanda</b><p>Impressoras, balanças e leitores são avaliados conforme o modelo e a conexão da sua operação.</p></article></div></section>
+    <section className="plans-faq"><h2>Feito para acompanhar sua operação</h2><div className="plans-faq-grid"><article><b>Vários estabelecimentos</b><p>Administre lojas diferentes pela mesma conta, mantendo cada cardápio separado.</p></article><article><b>Recursos para cada rotina</b><p>Combine atendimento, cozinha, mesas, estoque e gestão conforme as necessidades de cada unidade.</p></article><article><b>Equipamentos da sua operação</b><p>Conheça as opções para trabalhar com impressoras térmicas, balanças e leitores de código de barras.</p></article></div></section>
     <footer className="plans-footer"><Link href="/">✳ Cardápio Digital Pro</Link><span>Uma plataforma da Elevo Digital</span><Link href="/entrar"><ArrowLeft size={13}/> Acessar minha conta</Link></footer>
   </main>;
 }
