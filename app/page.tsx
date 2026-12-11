@@ -11,10 +11,10 @@ const areas = [
 ];
 
 const planNames = [
-  { name: 'Cardápio', price: 'R$ 69,90', unit: 'pagamento único por estabelecimento', label: 'Comece com sua vitrine digital' },
-  { name: 'Operação', price: 'R$ 89,90', unit: 'mensalidade por estabelecimento', label: 'Atendimento e pedidos' },
-  { name: 'Gestão', price: 'R$ 149,90', unit: 'mensalidade por estabelecimento', label: 'Controle da rotina e resultados' },
-  { name: 'Rede', price: 'R$ 249,90', unit: 'mensalidade por estabelecimento', label: 'Expansão para vários estabelecimentos' },
+  { name: 'Cardápio', price: 'R$ 69,90', unit: 'pagamento único', label: 'Comece com sua vitrine digital' },
+  { name: 'Operação', price: 'R$ 89,90', unit: 'por mês', label: 'Atendimento e pedidos' },
+  { name: 'Gestão', price: 'R$ 149,90', unit: 'por mês', label: 'Controle da rotina e resultados' },
+  { name: 'Rede', price: 'R$ 249,90', unit: 'por mês', label: 'Visão conjunta da operação' },
 ];
 
 export default function Home() {
@@ -31,7 +31,7 @@ export default function Home() {
         <h1>Mais organização<br/><em>para o seu negócio.</em></h1>
         <p>Cuide do cardápio, dos pedidos e da gestão do seu restaurante em um só lugar. Apresente seus produtos com uma página própria e organize cada estabelecimento pela mesma conta.</p>
         <div className="marketing-actions"><Link className="primary-button" href="/cadastro">Criar meu acesso <ArrowRight size={16}/></Link><Link href="/planos" className="plain-link">Ver planos e valores</Link></div>
-        <div className="feature-points"><span><Check size={14}/> Uma página para cada estabelecimento</span><span><Check size={14}/> Uma conta para vários estabelecimentos</span></div>
+        <div className="feature-points"><span><Check size={14}/> Uma página para cada estabelecimento</span><span><Check size={14}/> Um link pronto para compartilhar com seus clientes</span></div>
       </div>
       <div className="marketing-art">
         <div className="art-halo"/>
@@ -67,7 +67,7 @@ export default function Home() {
       <div className="flow-steps"><article><span>01</span><Smartphone size={22}/><h3>Crie sua conta</h3><p>Acesse seu espaço de trabalho com seu e-mail e senha.</p></article><ArrowDown className="flow-arrow" size={17}/><article><span>02</span><Store size={22}/><h3>Cadastre seu estabelecimento</h3><p>Informe os dados do negócio e organize o ambiente da sua unidade.</p></article><ArrowDown className="flow-arrow" size={17}/><article><span>03</span><ClipboardList size={22}/><h3>Monte seu cardápio</h3><p>Inclua produtos, fotos, categorias e preços. Depois, compartilhe sua página.</p></article></div>
     </section>
 
-    <section className="home-plans" id="planos"><div className="home-plans-heading"><div><span className="eyebrow">PLANOS POR UNIDADE</span><h2>Comece no tamanho certo.</h2><p>A primeira unidade começa pelo Cardápio. Nas próximas, escolha o nível adequado para cada operação.</p></div><Link className="plain-link" href="/planos">Comparar planos <ArrowRight size={14}/></Link></div>
+    <section className="home-plans" id="planos"><div className="home-plans-heading"><div><span className="eyebrow">PLANOS PARA CADA FASE DO NEGÓCIO</span><h2>Comece no tamanho certo.</h2><p>Comece pelo Cardápio. Quando precisar de mais recursos, escolha o plano que acompanha sua operação.</p></div><Link className="plain-link" href="/planos">Comparar planos <ArrowRight size={14}/></Link></div>
       <div className="home-plan-grid">{planNames.map((plan,index)=><article key={plan.name} className={index===1?'home-plan-featured':''}><span>{plan.name}</span><strong>{plan.price}</strong><small>{plan.unit}</small><p>{plan.label}</p></article>)}</div>
     </section>
 

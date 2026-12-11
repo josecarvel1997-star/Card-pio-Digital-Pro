@@ -33,7 +33,7 @@ const plans = [
 
 export const metadata = {
   title: 'Planos | Cardápio Digital Pro',
-  description: 'Conheça os planos do Cardápio Digital Pro por estabelecimento e veja como expandir sua operação.',
+  description: 'Compare os planos mensais do Cardápio Digital Pro e escolha os recursos para a rotina do seu negócio.',
 };
 
 export default function PlansPage() {
@@ -47,7 +47,7 @@ export default function PlansPage() {
       <span className="plans-eyebrow"><Sparkles size={14}/> PLANOS PARA CADA MOMENTO DO SEU NEGÓCIO</span>
       <h1>Comece com o essencial.<br/><em>Amplie quando precisar.</em></h1>
       <p>Organize seu cardápio, atenda seus clientes e acompanhe o negócio em um só lugar. Escolha o plano que combina com a sua rotina.</p>
-      <div className="plans-promise"><Check size={16}/><span><b>Uma conta, vários estabelecimentos.</b> Escolha o plano de cada negócio e acompanhe os valores antes de confirmar.</span></div><p className="plans-timing">Cardápio: pagamento único por estabelecimento. Operação, Gestão e Rede: mensalidade por estabelecimento. Cada estabelecimento pode ter um plano diferente.</p>
+      <div className="plans-promise"><Check size={16}/><span><b>Uma conta, vários estabelecimentos.</b> Organize os perfis na mesma conta e confira o valor final antes de confirmar qualquer plano.</span></div><p className="plans-timing">O Cardápio é pagamento único. Operação, Gestão e Rede têm valores mensais. Na escolha, você confere como cada plano se aplica à sua conta.</p>
     </section>
 
     <section className="ml-access">
@@ -70,7 +70,7 @@ export default function PlansPage() {
           <p className="plan-note">{plan.note}</p>
         </article>)}
       </div>
-      <div className="network-card"><div className="network-icon"><Store size={20}/></div><div className="network-copy"><span className="plans-label">PARA QUEM TEM MAIS DE UM ESTABELECIMENTO</span><h3>Rede</h3><p>Acompanhe seus estabelecimentos na mesma conta. A mensalidade é R$ 249,90 por estabelecimento com o plano Rede. Exemplo: 2 estabelecimentos ficam R$ 499,80 por mês.</p></div><div className="network-price"><strong>R$ 249,90</strong><span>por estabelecimento / mês</span><small>Você escolhe em quais usar o plano Rede</small></div></div>
+      <div className="network-card"><div className="network-icon"><Store size={20}/></div><div className="network-copy"><span className="plans-label">PARA QUEM TEM MAIS DE UM ESTABELECIMENTO</span><h3>Rede</h3><p>Acompanhe seus estabelecimentos na mesma conta e tenha uma visão conjunta da operação. Confira o valor final da sua configuração antes de confirmar.</p></div><div className="network-price"><strong>R$ 249,90</strong><span>por mês</span><small>Veja como o plano se aplica à sua conta</small></div></div>
     </section>
 
     <section className="plans-faq"><h2>Um começo acompanhado de perto</h2><p className="plans-faq-intro">A orientação para organizar seu cardápio faz parte dos planos. Nossa equipe ajuda você a entender os primeiros passos e aproveitar os recursos escolhidos.</p><div className="plans-faq-grid"><article><b>Seu negócio, na mesma conta</b><p>Organize seus estabelecimentos e mantenha as informações de cada um no lugar.</p></article><article><b>Ajuda para começar</b><p>Conte com orientação para apresentar seus produtos e colocar seu cardápio em ordem.</p></article><article><b>Mais organização no dia a dia</b><p>Escolha recursos de atendimento e gestão para acompanhar a rotina do seu negócio.</p></article></div></section>
