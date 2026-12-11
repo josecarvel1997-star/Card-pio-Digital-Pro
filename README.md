@@ -23,15 +23,15 @@ Abra <http://localhost:3100>.
 2. Copie a Project URL e a chave pública/publishable para `.env.local`. Nunca use a service-role key no navegador nem a envie ao Git.
 3. Execute `supabase/migrations/202610260001_initial_multitenant_catalog.sql` no SQL Editor apenas uma vez por projeto.
 4. A migração cria os perfis estruturais, estabelecimentos, membros, categorias, produtos, políticas RLS e o bucket público `product-images` com escrita protegida.
-5. Em Authentication → URL Configuration, defina o Site URL e adicione `http://localhost:3100/auth/callback` às URLs de redirecionamento. Em produção, adicione o domínio definitivo.
+5. Em Authentication → URL Configuration, defina o Site URL e permita o callback `/auth/callback` e o retorno de recuperação `/auth/callback?next=%2Fredefinir-senha`. Em produção, adicione as URLs com o domínio definitivo e configure um provedor SMTP próprio para envio confiável dos e-mails de autenticação.
 6. Cadastre uma conta em `/cadastro`, confirme o e-mail se a confirmação estiver habilitada e entre em `/entrar`.
 7. Crie cada estabelecimento no painel. Cada membro autenticado só administra estabelecimentos associados à sua conta; identificadores públicos têm unicidade global.
 
 ## Fluxos incluídos
 
-- Cadastro e login por e-mail/senha, encerramento de sessão e confirmação de e-mail.
+- Cadastro e login por e-mail/senha, encerramento de sessão, confirmação de e-mail e recuperação de senha.
 - Criação de estabelecimentos com associação transacional do primeiro usuário como owner.
-- Painel com alternância entre estabelecimentos associados à conta.
+- Painel com alternância entre estabelecimentos associados à mesma conta do proprietário.
 - CRUD básico de produtos, edição de dados do estabelecimento e categorização por nome.
 - Upload, substituição e remoção de JPEG, PNG e WebP até 5 MB. A ação no servidor verifica magic bytes, e Storage verifica associação via RLS.
 - Cardápio público `/menu/[slug]`, com metadados próprios, imagens, categorias e preços atuais.

@@ -29,6 +29,30 @@ export async function signUp(formData: FormData) {
   redirect('/entrar?cadastro=confirmar');
 }
 
+export async function requestPasswordReset(formData: FormData) {
+  const email = String(formData.get('email') || '').trim().toLowerCase();
+  if (!email || !email.includes('@')) failAt('/recuperar-senha', 'Informe um e-mail válido.');
+  const supabase = await createClient();
+  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3100').replace(/\/$/, '');
+  const redirectTo = `${siteUrl}/auth/callback?next=${encodeURIComponent('/redefinir-senha')}`;
+  const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
+  if (error) failAt('/recuperar-senha', 'Não foi possível enviar o link agora. Confira a configuração de e-mail e tente novamente.');
+  redirect('/recuperar-senha?enviado=1');
+}
+
+export async function updatePassword(formData: FormData) {
+  const password = String(formData.get('password') || '');
+  const confirmation = String(formData.get('confirmation') || '');
+  if (password.length < 10) failAt('/redefinir-senha', 'A senha precisa ter pelo menos 10 caracteres.');
+  if (password !== confirmation) failAt('/redefinir-senha', 'As senhas não conferem.');
+  const supabase = await createClient();
+  const { data } = await supabase.auth.getClaims();
+  if (!data?.claims) redirect('/entrar?erro=Solicite+um+novo+link+de+recuperação.');
+  const { error } = await supabase.auth.updateUser({ password });
+  if (error) failAt('/redefinir-senha', 'Não foi possível atualizar a senha. Solicite um novo link.');
+  redirect('/entrar?senha=atualizada');
+}
+
 export async function signOut() {
   const supabase = await createClient();
   await supabase.auth.signOut();
