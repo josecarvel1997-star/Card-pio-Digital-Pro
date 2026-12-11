@@ -70,15 +70,22 @@ export async function createEstablishment(formData: FormData) {
   const planCode = String(formData.get('plan_code') || 'cardapio');
   const phone = String(formData.get('phone') || '').trim();
   const description = String(formData.get('description') || '').trim();
-  if (!['cardapio', 'operacao', 'gestao', 'rede'].includes(planCode)) failAt('/painel/novo-estabelecimento', 'Escolha um plano válido.');
-  if (name.length < 2 || name.length > 100) failAt('/painel', 'Informe o nome do estabelecimento (2 a 100 caracteres).');
+  const destination = '/painel/novo-estabelecimento';
+  if (!['cardapio', 'operacao', 'gestao', 'rede'].includes(planCode)) failAt(destination, 'Escolha um dos planos disponíveis para esta unidade.');
+  if (name.length < 2 || name.length > 100) failAt(destination, 'Informe o nome do estabelecimento (2 a 100 caracteres).');
+  if (phone.length > 24 || description.length > 500) failAt(destination, 'Confira o WhatsApp e a descrição do estabelecimento.');
   if (slug.length < 3) slug = `loja-${crypto.randomUUID().slice(0, 5)}`;
   let { error } = await supabase.rpc('create_establishment', { p_name: name, p_slug: slug, p_kind: kind, p_phone: phone, p_description: description, p_plan_code: planCode });
   if (error?.code === '23505') {
     slug = `${slug.slice(0, 43).replace(/-+$/g, '')}-${crypto.randomUUID().slice(0, 6)}`;
     ({ error } = await supabase.rpc('create_establishment', { p_name: name, p_slug: slug, p_kind: kind, p_phone: phone, p_description: description, p_plan_code: planCode }));
   }
-  if (error) failAt('/painel/novo-estabelecimento', error.code === '23505' ? 'Não foi possível gerar um endereço único. Tente novamente.' : error.message.includes('initial_plan_must_be_cardapio') ? 'O primeiro estabelecimento começa pelo plano Cardápio.' : 'Não foi possível cadastrar o estabelecimento. Confira se a migração de planos já foi aplicada no Supabase.');
+  if (error) failAt(destination,
+    error.code === '23505' ? 'Não foi possível gerar um endereço único. Tente novamente.' :
+    error.message.includes('initial_plan_must_be_cardapio') ? 'A primeira unidade deve começar pelo plano Cardápio.' :
+    error.message.includes('establishment_owner_required') ? 'Somente o proprietário da conta pode adicionar outra unidade.' :
+    error.message.includes('network_plan_requires_multiple_units') ? 'O plano Rede é para contas com mais de uma unidade.' :
+    'Não foi possível cadastrar a unidade. Confira os dados e se a migração de planos está aplicada no Supabase.');
   revalidatePath('/painel');
   redirect('/painel');
 }

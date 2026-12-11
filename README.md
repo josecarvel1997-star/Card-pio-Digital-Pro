@@ -21,19 +21,19 @@ Abra <http://localhost:3100>.
 
 1. Para uma instalação nova, crie um projeto Supabase dedicado ao Cardápio Digital Pro.
 2. Copie a Project URL e a chave pública/publishable para `.env.local`. Nunca use a service-role key no navegador nem a envie ao Git.
-3. Execute as migrações SQL em ordem: primeiro `202610260001_initial_multitenant_catalog.sql`, depois `202612110001_establishment_plans.sql`.
-4. A migração inicial cria perfis, estabelecimentos, membros, catálogo, políticas RLS e bucket de imagens. A segunda registra o plano e o preço de cada unidade.
+3. Execute as migrações SQL em ordem: `202610260001_initial_multitenant_catalog.sql`, `202612110001_establishment_plans.sql` e `202612110002_plan_unit_access.sql`.
+4. A migração inicial cria perfis, estabelecimentos, membros, catálogo, políticas RLS e bucket de imagens. A segunda registra o plano e o preço por unidade. A terceira limita o cadastro ao proprietário, serializa a criação da primeira unidade e publica somente estabelecimentos com plano ativo.
 5. Em Authentication → URL Configuration, defina o Site URL e permita o callback `/auth/callback` e o retorno de recuperação `/auth/callback?next=%2Fredefinir-senha`. Em produção, adicione as URLs com o domínio definitivo e configure um provedor SMTP próprio para envio confiável dos e-mails de autenticação.
 6. Cadastre uma conta em `/cadastro`, confirme o e-mail se a confirmação estiver habilitada e entre em `/entrar`.
-7. O primeiro estabelecimento recebe o plano Cardápio. Unidades adicionais exigem seleção de plano e ficam pendentes até a confirmação do pagamento; após receber o valor, ative o status na linha correspondente de `establishment_plans` no Supabase.
+7. O primeiro estabelecimento recebe o plano Cardápio. Nas unidades adicionais, o formulário recomenda um plano com base nos planos ativos e apresenta a estimativa mensal da conta. Toda unidade adicional fica pendente e não aparece no cardápio público até a confirmação do pagamento; após receber o valor, altere `establishment_plans.status` para `active` no Supabase. A migração sincroniza a publicação automaticamente.
 8. Cada membro autenticado só administra estabelecimentos associados à sua conta; identificadores públicos têm unicidade global.
 
 ## Fluxos incluídos
 
 - Cadastro e login por e-mail/senha, encerramento de sessão, confirmação de e-mail e recuperação de senha.
-- Criação de estabelecimentos com associação transacional do primeiro usuário como owner.
+- Criação de estabelecimentos com associação transacional do primeiro usuário como owner; somente proprietários podem adicionar novas unidades.
 - Painel com alternância entre estabelecimentos associados à mesma conta do proprietário.
-- Plano e situação de cada unidade exibidos no painel; solicitação de unidade adicional associada a um plano próprio.
+- Plano e situação de cada unidade exibidos no painel; formulário recomenda opções, diferencia pagamento único e mensal e calcula o custo recorrente estimado da conta.
 - CRUD básico de produtos, edição de dados do estabelecimento e categorização por nome.
 - Upload, substituição e remoção de JPEG, PNG e WebP até 5 MB. A ação no servidor verifica magic bytes, e Storage verifica associação via RLS.
 - Cardápio público `/menu/[slug]`, com metadados próprios, imagens, categorias e preços atuais.
