@@ -11,10 +11,10 @@ const areas = [
 ];
 
 const planNames = [
-  { name: 'Cardápio', price: 'R$ 69,90', unit: 'pagamento único · 1 unidade', label: 'Comece com sua vitrine digital' },
-  { name: 'Operação', price: 'R$ 89,90', unit: 'por unidade / mês', label: 'Atendimento e pedidos' },
-  { name: 'Gestão', price: 'R$ 149,90', unit: 'por unidade / mês', label: 'Controle da rotina e resultados' },
-  { name: 'Rede', price: 'R$ 249,90', unit: 'por unidade ativa / mês', label: 'Expansão multiestabelecimento' },
+  { name: 'Cardápio', price: 'R$ 69,90', unit: 'pagamento único por estabelecimento', label: 'Comece com sua vitrine digital' },
+  { name: 'Operação', price: 'R$ 89,90', unit: 'mensalidade por estabelecimento', label: 'Atendimento e pedidos' },
+  { name: 'Gestão', price: 'R$ 149,90', unit: 'mensalidade por estabelecimento', label: 'Controle da rotina e resultados' },
+  { name: 'Rede', price: 'R$ 249,90', unit: 'mensalidade por estabelecimento', label: 'Expansão para vários estabelecimentos' },
 ];
 
 export default function Home() {
@@ -31,7 +31,7 @@ export default function Home() {
         <h1>Mais organização<br/><em>para o seu negócio.</em></h1>
         <p>Cuide do cardápio, dos pedidos e da gestão do seu restaurante em um só lugar. Apresente seus produtos com uma página própria e organize cada estabelecimento pela mesma conta.</p>
         <div className="marketing-actions"><Link className="primary-button" href="/cadastro">Criar meu acesso <ArrowRight size={16}/></Link><Link href="/planos" className="plain-link">Ver planos e valores</Link></div>
-        <div className="feature-points"><span><Check size={14}/> Cardápio digital por unidade</span><span><Check size={14}/> Uma conta para vários estabelecimentos</span></div>
+        <div className="feature-points"><span><Check size={14}/> Uma página para cada estabelecimento</span><span><Check size={14}/> Uma conta para vários estabelecimentos</span></div>
       </div>
       <div className="marketing-art">
         <div className="art-halo"/>
