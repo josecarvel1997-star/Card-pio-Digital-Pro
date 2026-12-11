@@ -51,9 +51,9 @@ export function EstablishmentForm({ error, initial = false, existingUnits = 0, c
           <small>{selected === 'cardapio' ? 'Pagamento único deste estabelecimento; não altera as mensalidades dos demais.' : `Com esta escolha, a mensalidade estimada da conta será ${money(estimatedMonthly)}. O valor soma os planos mensais de cada estabelecimento ativo e os que aguardam confirmação.`}</small>
         </section>
       </>}
-      <section className="profile-form-section"><div><span className="eyebrow">01 · APRESENTAÇÃO</span><h2>Como seus clientes vão conhecer o negócio</h2><p>Para começar, basta informar o nome e o tipo. Você pode completar a apresentação do cardápio depois.</p></div>
-        <label>Nome do estabelecimento<input required name="name" minLength={2} maxLength={100} placeholder="Ex.: Bistrô da Praça" autoFocus/></label>
-        <label>Tipo de negócio<select name="kind">{['Restaurante','Lanchonete','Hamburgueria','Pizzaria','Marmitaria','Cafeteria','Padaria','Bar','Cantina','Confeitaria','Rotisserie','Sorveteria','Food Truck','Loja de açaí','Loja de conveniência','Outro'].map((type)=><option key={type}>{type}</option>)}</select></label>
+      <section className="profile-form-section"><div><span className="eyebrow">01 · APRESENTAÇÃO</span><h2>Como seus clientes vão conhecer o negócio</h2><p>Nome, tipo de negócio, WhatsApp e cidade criam um perfil claro. Você pode adicionar fotos e outros detalhes depois.</p></div>
+        <label>Nome do estabelecimento (obrigatório)<input required name="name" minLength={2} maxLength={100} placeholder="Ex.: Bistrô da Praça" autoFocus/></label>
+        <label>Tipo de negócio (obrigatório)<select name="kind" required>{['Restaurante','Lanchonete','Hamburgueria','Pizzaria','Marmitaria','Cafeteria','Padaria','Bar','Cantina','Confeitaria','Rotisserie','Sorveteria','Food Truck','Loja de açaí','Loja de conveniência','Outro'].map((type)=><option key={type}>{type}</option>)}</select></label>
         <label>Frase de destaque (opcional)<input name="tagline" maxLength={120} placeholder="Ex.: Sabores que dão vontade de voltar"/></label>
         <label>Sobre o estabelecimento<textarea name="description" maxLength={500} placeholder="Conte o que torna seu negócio especial" rows={3}/></label>
       </section>
@@ -61,8 +61,8 @@ export function EstablishmentForm({ error, initial = false, existingUnits = 0, c
         <div className="form-line"><label>Logo ou foto de perfil<input type="file" name="logo" accept="image/jpeg,image/png,image/webp"/></label><label>Foto de capa<input type="file" name="cover" accept="image/jpeg,image/png,image/webp"/></label></div>
       </section>
       <section className="profile-form-section"><div><span className="eyebrow">03 · LOCALIZAÇÃO E CONTATO</span><h2>Facilite o contato com o estabelecimento</h2></div>
-        <label>WhatsApp do estabelecimento<input name="phone" inputMode="tel" maxLength={24} placeholder="5511999999999"/><small>O botão de contato do cardápio abrirá este número.</small></label>
-        <div className="form-line"><label>Cidade (opcional)<input name="city" maxLength={100} placeholder="Ex.: São Paulo"/></label><label>Endereço (opcional)<input name="address" maxLength={180} placeholder="Rua, número e bairro"/></label></div>
+        <label>WhatsApp do estabelecimento (obrigatório)<input required name="phone" type="tel" autoComplete="tel" inputMode="tel" maxLength={24} placeholder="Ex.: (11) 95913-0463"/><small>Inclua o DDD. O botão do cardápio levará o cliente a este número.</small></label>
+        <div className="form-line"><label>Cidade (obrigatória)<input required name="city" minLength={2} maxLength={100} autoComplete="address-level2" placeholder="Ex.: São Paulo"/><small>Ajuda seus clientes a reconhecer o estabelecimento.</small></label><label>Endereço (opcional)<input name="address" maxLength={180} autoComplete="street-address" placeholder="Rua, número e bairro"/></label></div>
         <label>Horário de atendimento<input name="opening_hours" maxLength={180} placeholder="Ex.: Ter a dom · 18h às 23h"/></label>
       </section>
       <p className="store-slug-hint">O endereço público do cardápio será criado automaticamente. Você poderá alterá-lo depois. {initial ? 'O primeiro estabelecimento começa pelo Cardápio: pagamento único de R$ 69,90.' : 'Ao continuar, a nova unidade e o plano serão registrados como pendentes. Não há cobrança automática; a ativação ocorre após confirmar o pagamento.'}</p>

@@ -102,6 +102,10 @@ export async function createEstablishment(formData: FormData) {
   const destination = formData.get('initial_setup') === 'true' ? '/painel' : '/painel/novo-estabelecimento';
   if (!['cardapio', 'operacao', 'gestao', 'rede'].includes(planCode)) failAt(destination, 'Escolha um dos planos disponíveis para esta unidade.');
   if (name.length < 2 || name.length > 100) failAt(destination, 'Informe o nome do estabelecimento (2 a 100 caracteres).');
+  if (city.length < 2) failAt(destination, 'Informe a cidade do estabelecimento para completar o perfil.');
+  const phoneDigits = phone.replace(/\D/g, '');
+  if (phoneDigits.length < 10 || phoneDigits.length > 13) failAt(destination, 'Informe um WhatsApp válido com DDD para receber contatos pelo cardápio.');
+  if (!kind) failAt(destination, 'Escolha o tipo de negócio.');
   if (phone.length > 24 || description.length > 500 || tagline.length > 120 || city.length > 100 || address.length > 180 || openingHours.length > 180) failAt(destination, 'Confira os dados do perfil público.');
   if (slug.length < 3) slug = `loja-${crypto.randomUUID().slice(0, 5)}`;
   let { data: createdId, error } = await supabase.rpc('create_establishment', { p_name: name, p_slug: slug, p_kind: kind, p_phone: phone, p_description: description, p_plan_code: planCode });
@@ -230,6 +234,10 @@ export async function updateEstablishment(formData: FormData) {
   const address = String(formData.get('address') || '').trim();
   const openingHours = String(formData.get('opening_hours') || '').trim();
   if (!/^[\da-f-]{36}$/i.test(id) || name.length < 2 || slug.length < 3 || slug.length > 50) settingFail('Confira o nome e o endereço do cardápio.');
+  if (city.length < 2) settingFail('Informe a cidade para que o perfil do estabelecimento fique completo.');
+  const phoneDigits = phone.replace(/\D/g, '');
+  if (phoneDigits.length < 10 || phoneDigits.length > 13) settingFail('Informe um WhatsApp válido com DDD para receber contatos pelo cardápio.');
+  if (!kind) settingFail('Escolha o tipo de negócio.');
   if (tagline.length > 120 || city.length > 100 || address.length > 180 || openingHours.length > 180 || description.length > 500 || phone.length > 24) settingFail('Confira os limites dos dados do perfil.');
   const uploadAsset = async (entry: FormDataEntryValue | null, type: 'logo' | 'cover') => {
     if (!(entry instanceof File) || !entry.size) return undefined;
