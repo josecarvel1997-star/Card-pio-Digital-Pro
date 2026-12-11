@@ -8,7 +8,7 @@ O projeto Supabase separado do Cardápio Digital Pro está provisionado na regi�
 
 ## Executar localmente
 
-Requer Node.js 22+, pnpm e dependências instaladas. Duplique `.env.example` como `.env.local` e preencha a URL, a chave pública do projeto Supabase e a URL pública da aplicação. Em seguida:
+Requer Node.js 22+, pnpm e dependências instaladas. Duplique `.env.example` como `.env.local` e preencha a URL, a chave pública do projeto Supabase e a URL pública da aplicação. Para usar **Importar cardápio com IA**, configure também `OPENAI_API_KEY` no ambiente do servidor; `OPENAI_MODEL` é opcional e usa `gpt-4.1-mini` por padrão. Nunca exponha essa chave com prefixo `NEXT_PUBLIC_`. Em seguida:
 
 ```sh
 pnpm install
@@ -36,6 +36,7 @@ Abra <http://localhost:3100>.
 - Painel com alternância entre estabelecimentos associados à mesma conta do proprietário.
 - Plano e situação de cada unidade exibidos no painel; formulário recomenda opções, diferencia pagamento único e mensal e calcula o custo recorrente estimado da conta.
 - CRUD básico de produtos, edição de dados do estabelecimento e categorização por nome.
+- Importação assistida do cardápio em `/painel/importar`, com leitura de foto, PDF ou planilha, revisão dos dados extraídos e confirmação antes de gravar os produtos.
 - Upload, substituição e remoção de JPEG, PNG e WebP até 5 MB. A ação no servidor verifica magic bytes, e Storage verifica associação via RLS.
 - Cardápio público `/menu/[slug]`, com metadados próprios, imagens, categorias e preços atuais.
 - Valores monetários em `numeric(10,2)` no PostgreSQL.
