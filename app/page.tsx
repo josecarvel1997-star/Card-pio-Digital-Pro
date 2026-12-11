@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowDown, ArrowRight, Check, CircleDollarSign, ClipboardList, CookingPot, Gauge, Layers3, LayoutDashboard, ShoppingBasket, Smartphone, Store, UtensilsCrossed } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, CircleDollarSign, ClipboardList, CookingPot, Gauge, Layers3, LayoutDashboard, MessageCircle, ShoppingBasket, Smartphone, Store, UtensilsCrossed } from 'lucide-react';
 
 const areas = [
   { title: 'Cardápio digital', icon: UtensilsCrossed, summary: 'Apresente seus produtos com uma vitrine profissional para cada estabelecimento.', features: ['Cadastre produtos, categorias, fotos e preços', 'Compartilhe uma página própria para cada unidade', 'Mantenha as informações organizadas por negócio'] },
@@ -65,5 +65,8 @@ export default function Home() {
 
     <section className="marketing-cta"><div><small>ELEVO DIGITAL · CARDÁPIO DIGITAL PRO</small><h2>Deixe seu negócio pronto para ser encontrado.</h2><p>Crie sua conta, apresente seu cardápio e organize seus estabelecimentos em um só lugar.</p></div><Link href="/cadastro" className="button-light">Começar agora <ArrowRight size={16}/></Link></section>
     <footer className="marketing-footer"><Link className="auth-brand" href="/"><span className="brand-mark">✳</span><span>cardápio<span className="accent">.</span><small>ELEVO DIGITAL</small></span></Link><span>Cardápio Digital Pro · Uma plataforma da Elevo Digital</span><Link href="/planos">Conhecer planos</Link></footer>
+    <a className="home-whatsapp" href="https://wa.me/5511959130463?text=Ol%C3%A1%2C%20quero%20conhecer%20o%20Card%C3%A1pio%20Digital%20Pro." target="_blank" rel="noopener noreferrer" aria-label="Fale com a gente pelo WhatsApp">
+      <MessageCircle size={21} aria-hidden="true"/><span>Fale com a gente</span>
+    </a>
   </main>;
 }
