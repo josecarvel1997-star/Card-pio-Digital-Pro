@@ -21,8 +21,8 @@ Abra <http://localhost:3100>.
 
 1. Para uma instalação nova, crie um projeto Supabase dedicado ao Cardápio Digital Pro.
 2. Copie a Project URL e a chave pública/publishable para `.env.local`. Nunca use a service-role key no navegador nem a envie ao Git.
-3. Execute as migrações SQL em ordem: `202610260001_initial_multitenant_catalog.sql`, `202612110001_establishment_plans.sql` e `202612110002_plan_unit_access.sql`.
-4. A migração inicial cria perfis, estabelecimentos, membros, catálogo, políticas RLS e bucket de imagens. A segunda registra o plano e o preço por unidade. A terceira limita o cadastro ao proprietário, serializa a criação da primeira unidade e publica somente estabelecimentos com plano ativo.
+3. Execute as migrações SQL em ordem: `202610260001_initial_multitenant_catalog.sql`, `202612110001_establishment_plans.sql`, `202612110002_plan_unit_access.sql`, `202612110003_repair_establishment_plans.sql`, `202612110004_platform_admin_center.sql`, `202612110005_establishment_public_profiles.sql` e `202612110006_buffet_tabs.sql`.
+4. As migrações criam perfis, estabelecimentos, membros, catálogo, políticas RLS, Storage, planos e permissões da conta administrativa. A migração 006 adiciona preço por quilo, comandas e lançamentos de pesagem isolados por estabelecimento.
 5. Em Authentication → URL Configuration, defina o Site URL como `https://cardapiodigitalpro.pro` e permita `https://cardapiodigitalpro.pro/auth/callback`, `https://cardapiodigitalpro.pro/auth/callback?next=%2Fredefinir-senha` e, se necessário, a URL `www`. Em produção, configure um provedor SMTP próprio para envio confiável dos e-mails de autenticação.
 6. Para aplicar o branding da confirmação no projeto Supabase hospedado, abra Authentication → Email Templates → Confirm signup, use o assunto `Confirme seu e-mail | Cardápio Digital Pro` e cole o HTML de `supabase/templates/confirmation.html`. O arquivo do repositório é o modelo pronto; projetos hospedados exigem salvar o template no painel ou pela Management API.
 7. Cadastre uma conta em `/cadastro`, confirme o e-mail e entre em `/entrar`. Se o link expirou ou abriu um endereço incorreto, use “Reenviar” na tela de entrada para receber outro.
@@ -39,11 +39,13 @@ Abra <http://localhost:3100>.
 - Importação assistida do cardápio em `/painel/importar`, com leitura de foto, PDF ou planilha, revisão dos dados extraídos e confirmação antes de gravar os produtos.
 - Upload, substituição e remoção de JPEG, PNG e WebP até 5 MB. A ação no servidor verifica magic bytes, e Storage verifica associação via RLS.
 - Cardápio público `/menu/[slug]`, com metadados próprios, imagens, categorias e preços atuais.
+- Tela de buffet `/painel/buffet`: define o preço por quilo, recebe peso em kg por captura serial compatível ou entrada manual, lê código de comanda via leitor USB que funciona como teclado, registra lançamentos e permite fechar comandas.
+- Importação de cardápio com IA em `/painel/importar`: para habilitar em produção, configure `OPENAI_API_KEY` nas variáveis do servidor e aplique as migrações do Supabase.
 - Valores monetários em `numeric(10,2)` no PostgreSQL.
 
 ## Ainda não implementado
 
-Pedidos, carrinho/checkout, confirmação pelo WhatsApp, QR Code, horário de funcionamento, variações e adicionais, plano/cobrança, convite de equipe e exclusão LGPD. Não anunciar esses recursos até serem implementados e verificados. O cardápio público só exibe a vitrine; ainda não recebe pedido.
+O cardápio público só exibe a vitrine; ainda não recebe pedidos de clientes. O módulo de buffet registra comandas e pesagens, mas não processa pagamentos. A captura serial depende da versão da balança e do formato que ela transmite; valide a leitura no equipamento do cliente antes de operar. A tela inicia em 9600 baud, 8 bits, sem paridade e 1 stop bit, e requer Chrome/Edge em computador, porta RS‑232 acessível (ou adaptador USB‑serial) e permissão do navegador. Também continuam fora do sistema: carrinho/checkout, pedido online, pagamentos integrados, QR Code e impressoras.
 
 ## Verificações
 
