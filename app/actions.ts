@@ -95,7 +95,7 @@ export async function createEstablishment(formData: FormData) {
   const planCode = String(formData.get('plan_code') || 'cardapio');
   const phone = String(formData.get('phone') || '').trim();
   const description = String(formData.get('description') || '').trim();
-  const destination = '/painel/novo-estabelecimento';
+  const destination = formData.get('initial_setup') === 'true' ? '/painel' : '/painel/novo-estabelecimento';
   if (!['cardapio', 'operacao', 'gestao', 'rede'].includes(planCode)) failAt(destination, 'Escolha um dos planos disponíveis para esta unidade.');
   if (name.length < 2 || name.length > 100) failAt(destination, 'Informe o nome do estabelecimento (2 a 100 caracteres).');
   if (phone.length > 24 || description.length > 500) failAt(destination, 'Confira o WhatsApp e a descrição do estabelecimento.');

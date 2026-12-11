@@ -30,6 +30,7 @@ export function EstablishmentForm({ error, initial = false, existingUnits = 0, c
   return <>
     {error && <div className="auth-error">{error}</div>}
     <form className="product-form store-form" action={createEstablishment}>
+      {initial && <input type="hidden" name="initial_setup" value="true"/>}
       {initial ? <input type="hidden" name="plan_code" value="cardapio"/> : <>
         <section className="unit-plan-context" aria-label="Resumo da conta">
           <strong>{existingUnits} {existingUnits === 1 ? 'unidade cadastrada' : 'unidades cadastradas'}</strong>
