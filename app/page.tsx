@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowDown, ArrowRight, Check, CircleDollarSign, ClipboardList, CookingPot, Gauge, Layers3, LayoutDashboard, MessageCircle, ShoppingBasket, Smartphone, Store, UtensilsCrossed } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, CircleDollarSign, ClipboardList, CookingPot, Gauge, Layers3, LayoutDashboard, MapPin, MessageCircle, Search, ShoppingBasket, Smartphone, Store, UtensilsCrossed } from 'lucide-react';
 
 const areas = [
   { title: 'Cardápio digital', icon: UtensilsCrossed, summary: 'Apresente seus produtos com uma vitrine profissional para cada estabelecimento.', features: ['Cadastre produtos, categorias, fotos e preços', 'Compartilhe uma página própria para cada unidade', 'Mantenha as informações organizadas por negócio'] },
@@ -35,12 +35,21 @@ export default function Home() {
       </div>
       <div className="marketing-art">
         <div className="art-halo"/>
-        <div className="art-console"><div className="console-top"><div className="console-brand"><span className="brand-mark">✳</span><b>Cardápio Digital Pro</b></div><span className="console-status"><i/> SUA OPERAÇÃO</span></div>
-          <div className="console-welcome"><small>EXEMPLO · VISÃO MULTIUNIDADE</small><b>Seu negócio em um só lugar.</b><span>Escolha uma unidade para continuar.</span></div>
-          <div className="console-units"><div><span className="unit-badge">UC</span><span><b>Unidade Centro</b><small>Cardápio e dados próprios</small></span><ArrowRight size={14}/></div><div><span className="unit-badge second">UN</span><span><b>Unidade Norte</b><small>Outra unidade da mesma conta</small></span><ArrowRight size={14}/></div></div>
-          <div className="console-modules"><span><UtensilsCrossed size={15}/> Cardápio</span><span><ShoppingBasket size={15}/> Operação</span><span><LayoutDashboard size={15}/> Gestão</span></div>
+        <div className="menu-phone" aria-label="Prévia de cardápio digital no celular">
+          <div className="menu-phone-notch"><span/></div>
+          <div className="menu-phone-screen">
+            <div className="menu-phone-top"><span className="restaurant-mark">CA</span><span className="restaurant-heading"><b>Casa Amora</b><small><MapPin size={10}/> São Paulo · 2,4 km</small></span><Search size={17}/></div>
+            <div className="restaurant-cover"><img src="https://images.unsplash.com/photo-1559339352-11d035aa65de?auto=format&fit=crop&w=900&q=85" alt="Ambiente acolhedor de restaurante"/><span>COMIDA BOA, FEITA COM CARINHO</span></div>
+            <div className="restaurant-meta"><span>RESTAURANTE</span><b>Sabores que dão vontade de voltar.</b><small><i/> Aberto hoje · até 22h</small></div>
+            <div className="menu-categories"><span className="active">Destaques</span><span>Lanches</span><span>Bebidas</span><span>Doces</span></div>
+            <div className="menu-preview-heading"><b>Mais pedidos</b><span>Ver todos</span></div>
+            <article className="menu-product"><img src="https://images.unsplash.com/photo-1568901346375-23c9450c58cd?auto=format&fit=crop&w=500&q=80" alt="Hambúrguer artesanal"/><div><span>O FAVORITO DA CASA</span><b>Smash da Casa</b><small>Pão brioche, queijo e molho especial</small><strong>R$ 32,90</strong></div><button aria-label="Adicionar Smash da Casa">+</button></article>
+            <article className="menu-product compact"><img src="https://images.unsplash.com/photo-1571407970349-bc81e7e96d47?auto=format&fit=crop&w=300&q=75" alt="Pizza artesanal"/><div><b>Pizza Margherita</b><small>Tomate, queijo e manjericão</small><strong>R$ 48,00</strong></div><button aria-label="Adicionar Pizza Margherita">+</button></article>
+            <div className="menu-phone-bottom"><span>Seu pedido começa aqui</span><ArrowRight size={15}/></div>
+          </div>
         </div>
-        <div className="art-float"><Layers3 size={16}/> Uma conta. Várias unidades. Dados separados.</div>
+        <div className="art-label art-label-top"><span className="art-label-icon"><UtensilsCrossed size={16}/></span><span><b>Seu cardápio digital</b><small>Bonito, claro e fácil de acessar</small></span></div>
+        <div className="art-label art-label-bottom"><span className="art-label-icon green"><Check size={16}/></span><span><b>Pronto para compartilhar</b><small>Um link para seus clientes</small></span></div>
       </div>
     </section>
 
