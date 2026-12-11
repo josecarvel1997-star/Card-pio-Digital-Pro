@@ -65,13 +65,20 @@ export async function createEstablishment(formData: FormData) {
   const claims = claimsData?.claims;
   if (!claims) redirect('/entrar');
   const name = String(formData.get('name') || '').trim();
-  const slug = slugify(String(formData.get('slug') || name));
+  let slug = slugify(name).slice(0, 50).replace(/-+$/g, '');
   const kind = String(formData.get('kind') || 'Restaurante');
+  const planCode = String(formData.get('plan_code') || 'cardapio');
   const phone = String(formData.get('phone') || '').trim();
   const description = String(formData.get('description') || '').trim();
-  if (name.length < 2 || slug.length < 3 || slug.length > 50) failAt('/painel', 'Confira o nome e o identificador público (3 a 50 caracteres).');
-  const { error } = await supabase.rpc('create_establishment', { p_name: name, p_slug: slug, p_kind: kind, p_phone: phone, p_description: description });
-  if (error) failAt('/painel', error.code === '23505' ? 'Esse identificador já está em uso. Escolha outro.' : 'Não foi possível cadastrar o estabelecimento.');
+  if (!['cardapio', 'operacao', 'gestao', 'rede'].includes(planCode)) failAt('/painel/novo-estabelecimento', 'Escolha um plano válido.');
+  if (name.length < 2 || name.length > 100) failAt('/painel', 'Informe o nome do estabelecimento (2 a 100 caracteres).');
+  if (slug.length < 3) slug = `loja-${crypto.randomUUID().slice(0, 5)}`;
+  let { error } = await supabase.rpc('create_establishment', { p_name: name, p_slug: slug, p_kind: kind, p_phone: phone, p_description: description, p_plan_code: planCode });
+  if (error?.code === '23505') {
+    slug = `${slug.slice(0, 43).replace(/-+$/g, '')}-${crypto.randomUUID().slice(0, 6)}`;
+    ({ error } = await supabase.rpc('create_establishment', { p_name: name, p_slug: slug, p_kind: kind, p_phone: phone, p_description: description, p_plan_code: planCode }));
+  }
+  if (error) failAt('/painel/novo-estabelecimento', error.code === '23505' ? 'Não foi possível gerar um endereço único. Tente novamente.' : error.message.includes('initial_plan_must_be_cardapio') ? 'O primeiro estabelecimento começa pelo plano Cardápio.' : 'Não foi possível cadastrar o estabelecimento. Confira se a migração de planos já foi aplicada no Supabase.');
   revalidatePath('/painel');
   redirect('/painel');
 }
