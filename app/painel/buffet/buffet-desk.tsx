@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Barcode, Check, CircleAlert, CircleCheck, CircleDollarSign, CircleHelp, LoaderCircle, Plug, Scale, Settings2, X } from 'lucide-react';
 
-type Entry = { id: string; weight_grams: number; amount: number; created_at: string };
+type Entry = { id: string; weight_grams: number; price_per_kg?: number; amount: number; created_at: string };
 type Tab = { id: string; barcode: string; customer_label: string; total: number; created_at: string; service_tab_entries?: Entry[] };
 type SerialPort = { open: (options: { baudRate: number; dataBits: number; stopBits: number; parity: string }) => Promise<void>; readable: ReadableStream<Uint8Array> | null; close: () => Promise<void> };
 type SerialNavigator = Navigator & { serial?: { requestPort: () => Promise<SerialPort> } };
@@ -22,6 +22,8 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, i
   const [priceSaved, setPriceSaved] = useState(Boolean(initialPrice));
   const [saving, setSaving] = useState(false);
   const [tabs, setTabs] = useState(initialTabs);
+  const [lastClosedTab, setLastClosedTab] = useState<Tab | null>(null);
+  const [closingTabId, setClosingTabId] = useState<string | null>(null);
   const [weight, setWeight] = useState('');
   const [barcode, setBarcode] = useState('');
   const [customer, setCustomer] = useState('');
@@ -123,16 +125,27 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, i
 
   const closeTab = async (tab: Tab) => {
     setError(''); setSuccess('');
-    const response = await fetch('/api/buffet/close', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ establishmentId, tabId: tab.id }) });
-    const body = await response.json();
-    if (!response.ok) { setError(body.error || 'Não foi possível fechar a comanda.'); return; }
-    setTabs((current) => current.filter((row) => row.id !== tab.id)); setSuccess(`Comanda ${tab.barcode} fechada.`); requestAnimationFrame(() => barcodeRef.current?.focus());
+    if (!window.confirm(`Encerrar a comanda ${tab.barcode} no total de R$ ${Number(tab.total).toFixed(2).replace('.', ',')}? Depois de encerrar, ela sairá das comandas abertas e você poderá imprimir o comprovante.`)) return;
+    setClosingTabId(tab.id);
+    try {
+      const response = await fetch('/api/buffet/close', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ establishmentId, tabId: tab.id }) });
+      const body = await response.json();
+      if (!response.ok) throw new Error(body.error || 'Não foi possível fechar a comanda.');
+      setTabs((current) => current.filter((row) => row.id !== tab.id));
+      setLastClosedTab(tab);
+      setSuccess(`Comanda ${tab.barcode} encerrada. O comprovante está pronto para imprimir.`);
+      requestAnimationFrame(() => barcodeRef.current?.focus());
+      window.setTimeout(() => window.print(), 250);
+    } catch (err) { setError(err instanceof Error ? err.message : 'Não foi possível fechar a comanda.'); }
+    finally { setClosingTabId(null); }
   };
+
+  const printReceipt = () => { if (lastClosedTab) window.print(); };
 
   return <section className="buffet-content">
     <div className="buffet-intro"><span className="eyebrow">{establishmentName.toLocaleUpperCase('pt-BR')}</span><h1>Pesagem e comandas</h1><p>Confira o peso e informe o código da comanda para registrar o valor.</p></div>
     {error && <div className="buffet-alert error"><CircleAlert size={17}/>{error}<button aria-label="Fechar aviso" onClick={() => setError('')}><X size={15}/></button></div>}
-    {success && <div className="buffet-alert success"><CircleCheck size={17}/>{success}<button aria-label="Fechar aviso" onClick={() => setSuccess('')}><X size={15}/></button></div>}
+    {success && <div className="buffet-alert success"><CircleCheck size={17}/>{success}{lastClosedTab && <button className="buffet-print-action" onClick={printReceipt}><Barcode size={14}/> Imprimir novamente</button>}<button aria-label="Fechar aviso" onClick={() => setSuccess('')}><X size={15}/></button></div>}
 
     <div className="buffet-layout">
       <div className="buffet-main-column">
@@ -156,9 +169,16 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, i
       </div>
 
       <aside className="buffet-card buffet-tabs-card"><div className="buffet-card-title"><span><Barcode size={18}/></span><div><h2>Comandas abertas</h2><p>{tabs.length} em atendimento</p></div></div>
-        {!tabs.length ? <div className="buffet-empty"><div><Barcode size={21}/></div><strong>Nenhuma comanda aberta</strong><p>Digite ou leia um código e registre a primeira pesagem.</p></div> : <div className="buffet-tab-list">{tabs.map((tab) => <article className="buffet-tab" key={tab.id}><div className="buffet-tab-heading"><div><strong>Comanda {tab.barcode}</strong>{tab.customer_label && <span>{tab.customer_label}</span>}</div><strong>R$ {Number(tab.total).toFixed(2).replace('.', ',')}</strong></div><div className="buffet-tab-lines">{(tab.service_tab_entries ?? []).map((entry) => <span key={entry.id}>{(entry.weight_grams / 1000).toFixed(3).replace('.', ',')} kg <b>·</b> R$ {Number(entry.amount).toFixed(2).replace('.', ',')}</span>)}</div><button onClick={() => closeTab(tab)}><Check size={14}/> Encerrar comanda</button></article>)}</div>}
+        {!tabs.length ? <div className="buffet-empty"><div><Barcode size={21}/></div><strong>Nenhuma comanda aberta</strong><p>Digite ou leia um código e registre a primeira pesagem.</p></div> : <div className="buffet-tab-list">{tabs.map((tab) => <article className="buffet-tab" key={tab.id}><div className="buffet-tab-heading"><div><strong>Comanda {tab.barcode}</strong>{tab.customer_label && <span>{tab.customer_label}</span>}</div><strong>R$ {Number(tab.total).toFixed(2).replace('.', ',')}</strong></div><div className="buffet-tab-lines">{(tab.service_tab_entries ?? []).map((entry) => <span key={entry.id}>{(entry.weight_grams / 1000).toFixed(3).replace('.', ',')} kg <b>·</b> R$ {Number(entry.amount).toFixed(2).replace('.', ',')}</span>)}</div><button onClick={() => closeTab(tab)} disabled={closingTabId === tab.id}>{closingTabId === tab.id ? <LoaderCircle className="ai-spinner" size={14}/> : <Check size={14}/>} {closingTabId === tab.id ? 'Encerrando...' : 'Encerrar comanda'}</button></article>)}</div>}
       </aside>
     </div>
     <p className="buffet-footnote"><Settings2 size={13}/> Cada pesagem registrada soma o valor à comanda. Ao encerrar, confira o total com o cliente no caixa.</p>
+    {lastClosedTab && <section className="buffet-print-receipt" aria-label="Comprovante da comanda">
+      <header><strong>{establishmentName}</strong><span>Comprovante de consumo</span></header>
+      <div className="buffet-print-meta"><span>Comanda: {lastClosedTab.barcode}</span>{lastClosedTab.customer_label && <span>Identificação: {lastClosedTab.customer_label}</span>}<span>Data: {new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' }).format(new Date())}</span></div>
+      <table><thead><tr><th>Pesagem</th><th>Peso</th><th>Preço/kg</th><th>Valor</th></tr></thead><tbody>{(lastClosedTab.service_tab_entries ?? []).map((entry) => <tr key={entry.id}><td>{new Intl.DateTimeFormat('pt-BR', { hour: '2-digit', minute: '2-digit' }).format(new Date(entry.created_at))}</td><td>{(entry.weight_grams / 1000).toFixed(3).replace('.', ',')} kg</td><td>{entry.price_per_kg == null ? '—' : `R$ ${Number(entry.price_per_kg).toFixed(2).replace('.', ',')}`}</td><td>R$ {Number(entry.amount).toFixed(2).replace('.', ',')}</td></tr>)}</tbody></table>
+      <strong className="buffet-print-total">Total: R$ {Number(lastClosedTab.total).toFixed(2).replace('.', ',')}</strong>
+      <footer>Obrigado pela preferência!</footer>
+    </section>}
   </section>;
 }
