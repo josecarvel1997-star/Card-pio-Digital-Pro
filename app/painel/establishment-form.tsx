@@ -29,7 +29,7 @@ export function EstablishmentForm({ error, initial = false, existingUnits = 0, c
 
   return <>
     {error && <div className="auth-error">{error}</div>}
-    <form className="product-form store-form" action={createEstablishment}>
+    <form className="product-form store-form" action={createEstablishment} encType="multipart/form-data">
       {initial && <input type="hidden" name="initial_setup" value="true"/>}
       {initial ? <input type="hidden" name="plan_code" value="cardapio"/> : <>
         <section className="unit-plan-context" aria-label="Resumo da conta">
@@ -51,12 +51,20 @@ export function EstablishmentForm({ error, initial = false, existingUnits = 0, c
           <small>Estimativa mensal após confirmar as unidades pendentes: {money(estimatedMonthly)}. Considera planos ativos, pendentes e esta nova unidade. A escolha não troca os planos anteriores.</small>
         </section>
       </>}
-      <label>Nome do estabelecimento<input required name="name" minLength={2} maxLength={100} placeholder="Ex.: Bistrô da Praça" autoFocus/></label>
-      <label>Tipo de negócio<select name="kind">{['Restaurante','Lanchonete','Hamburgueria','Pizzaria','Marmitaria','Cafeteria','Padaria','Bar','Cantina','Confeitaria','Rotisserie','Sorveteria','Food Truck','Loja de açaí','Loja de conveniência','Outro'].map((type)=><option key={type}>{type}</option>)}</select></label>
-      <details className="optional-store-fields"><summary>Adicionar WhatsApp e descrição (opcional)</summary>
-        <label>WhatsApp<input name="phone" inputMode="tel" maxLength={24} placeholder="5511999999999"/></label>
-        <label>Descrição<input name="description" maxLength={500} placeholder="Apresente seu negócio"/></label>
-      </details>
+      <section className="profile-form-section"><div><span className="eyebrow">01 · APRESENTAÇÃO</span><h2>Como seus clientes vão conhecer o negócio</h2><p>Essas informações aparecem no perfil público do cardápio.</p></div>
+        <label>Nome do estabelecimento<input required name="name" minLength={2} maxLength={100} placeholder="Ex.: Bistrô da Praça" autoFocus/></label>
+        <label>Tipo de negócio<select name="kind">{['Restaurante','Lanchonete','Hamburgueria','Pizzaria','Marmitaria','Cafeteria','Padaria','Bar','Cantina','Confeitaria','Rotisserie','Sorveteria','Food Truck','Loja de açaí','Loja de conveniência','Outro'].map((type)=><option key={type}>{type}</option>)}</select></label>
+        <label>Frase de destaque<input name="tagline" maxLength={120} placeholder="Ex.: Sabores que dão vontade de voltar" required={initial}/></label>
+        <label>Sobre o estabelecimento<textarea name="description" maxLength={500} placeholder="Conte o que torna seu negócio especial" rows={3}/></label>
+      </section>
+      <section className="profile-form-section"><div><span className="eyebrow">02 · IDENTIDADE VISUAL</span><h2>Deixe o cardápio com a cara da sua marca</h2><p>Imagens JPEG, PNG ou WebP de até 5 MB cada. Você pode adicionar ou trocar depois.</p></div>
+        <div className="form-line"><label>Logo ou foto de perfil<input type="file" name="logo" accept="image/jpeg,image/png,image/webp"/></label><label>Foto de capa<input type="file" name="cover" accept="image/jpeg,image/png,image/webp"/></label></div>
+      </section>
+      <section className="profile-form-section"><div><span className="eyebrow">03 · LOCALIZAÇÃO E CONTATO</span><h2>Facilite o contato com o estabelecimento</h2></div>
+        <label>WhatsApp do estabelecimento<input name="phone" inputMode="tel" maxLength={24} placeholder="5511999999999"/><small>O botão de contato do cardápio abrirá este número.</small></label>
+        <div className="form-line"><label>Cidade<input name="city" maxLength={100} placeholder="Ex.: São Paulo" required={initial}/></label><label>Endereço (opcional)<input name="address" maxLength={180} placeholder="Rua, número e bairro"/></label></div>
+        <label>Horário de atendimento<input name="opening_hours" maxLength={180} placeholder="Ex.: Ter a dom · 18h às 23h"/></label>
+      </section>
       <p className="store-slug-hint">O endereço público do cardápio será criado automaticamente. Você poderá alterá-lo depois. {initial ? 'O primeiro estabelecimento começa pelo Cardápio: pagamento único de R$ 69,90.' : 'Ao continuar, a nova unidade e o plano serão registrados como pendentes. Não há cobrança automática; a ativação ocorre após confirmar o pagamento.'}</p>
       <button className="primary-button">{initial ? 'Criar primeiro estabelecimento' : `Solicitar ${option.name} para esta unidade`}</button>
     </form>

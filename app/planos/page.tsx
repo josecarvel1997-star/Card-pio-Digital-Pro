@@ -1,32 +1,32 @@
 import Link from 'next/link';
-import { ArrowLeft, ArrowRight, Check, Layers3, Sparkles, Store, Wrench } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Check, Layers3, Sparkles, Store } from 'lucide-react';
 
 const plans = [
   {
     name: 'Cardápio',
     price: 'R$ 69,90',
-    suffix: 'pagamento único · 1 unidade',
+    suffix: 'pagamento único',
     description: 'Sua vitrine digital sempre atualizada, simples de administrar e fácil de compartilhar.',
-    items: ['Produtos, categorias e fotos', 'Descrições e preços', 'Link público do estabelecimento', 'Gestão independente por unidade'],
+    items: ['Produtos, categorias e fotos', 'Descrições e preços', 'Seu cardápio pronto para compartilhar', 'Orientação para começar a cadastrar'],
     note: 'Acesso inicial do Cardápio Digital Pro, sem mensalidade.',
     featured: false,
   },
   {
     name: 'Operação',
     price: 'R$ 89,90',
-    suffix: '/ unidade / mês',
+    suffix: '/ mês',
     description: 'Para organizar atendimento e pedidos em um só fluxo.',
-    items: ['Tudo do Cardápio', 'Pedidos e observações', 'Fila de preparo para cozinha', 'PDV, mesas e comandas'],
-    note: 'Organize pedidos, preparo e atendimento em cada unidade.',
+    items: ['Tudo do Cardápio', 'Pedidos e observações', 'Organização do preparo e atendimento', 'Ajuda para colocar seu cardápio no ar'],
+    note: 'Conte com ajuda para preparar o início da sua operação.',
     featured: true,
   },
   {
     name: 'Gestão',
     price: 'R$ 149,90',
-    suffix: '/ unidade / mês',
+    suffix: '/ mês',
     description: 'Mais controle da rotina, dos custos e dos resultados do negócio.',
-    items: ['Tudo do Operação', 'Estoque e fornecedores', 'Cadastro de clientes', 'Contas e relatórios financeiros'],
-    note: 'Acompanhe os dados e a rotina administrativa do negócio.',
+    items: ['Tudo do Operação', 'Estoque, clientes e fornecedores', 'Contas e visão das vendas', 'Acompanhamento para organizar sua rotina'],
+    note: 'Tenha orientação para organizar a gestão do negócio.',
     featured: false,
   },
 ];
@@ -46,18 +46,18 @@ export default function PlansPage() {
     <section className="plans-hero">
       <span className="plans-eyebrow"><Sparkles size={14}/> PLANOS PARA CADA MOMENTO DO SEU NEGÓCIO</span>
       <h1>Comece com o essencial.<br/><em>Amplie quando precisar.</em></h1>
-      <p>Uma plataforma para vários estabelecimentos. Escolha os recursos para cada unidade e evolua sua operação no seu ritmo.</p>
-      <div className="plans-promise"><Check size={16}/><span><b>Planos por unidade.</b> Reúna os estabelecimentos do mesmo proprietário em uma única conta e escolha o plano de cada operação.</span></div><p className="plans-timing">O Cardápio é pagamento único. Operação, Gestão e Rede são cobrados mensalmente por unidade.</p>
+      <p>Organize seu cardápio, atenda seus clientes e acompanhe o negócio em um só lugar. Escolha o plano que combina com a sua rotina.</p>
+      <div className="plans-promise"><Check size={16}/><span><b>Comece do seu jeito.</b> Você pode ampliar os recursos quando seu negócio precisar.</span></div><p className="plans-timing">Cardápio tem pagamento único. Operação, Gestão e Rede têm valor mensal.</p>
     </section>
 
     <section className="ml-access">
       <div className="ml-icon"><Store size={19}/></div>
-      <div><span className="plans-label">JÁ TEM ACESSO INICIAL?</span><h2>Seu acesso inicial está a um passo.</h2><p>Sua compra inicial de R$ 69,90 dá acesso à configuração do cardápio para uma unidade. Crie sua conta, cadastre uma unidade e organize produtos, categorias, fotos, descrições e preços.</p></div>
+      <div><span className="plans-label">JÁ TEM O ACESSO INICIAL?</span><h2>Seu cardápio pode começar hoje.</h2><p>Crie sua conta, apresente seu estabelecimento e organize produtos, fotos, categorias e preços. Se precisar, você encontra orientação para dar os primeiros passos.</p></div>
       <Link className="plans-primary" href="/cadastro">Criar meu acesso <ArrowRight size={15}/></Link>
     </section>
 
     <section className="plans-section" id="planos">
-      <div className="plans-section-title"><div><span className="plans-label">ESCOLHA COMO CRESCER</span><h2>Pagamento único e planos mensais</h2><p>Comece apresentando seu cardápio e escolha os recursos para organizar atendimento e gestão de cada unidade.</p></div><span className="per-unit"><Layers3 size={15}/> Multiestabelecimento</span></div>
+      <div className="plans-section-title"><div><span className="plans-label">PLANOS PARA O SEU NEGÓCIO</span><h2>Um bom começo. Mais recursos quando precisar.</h2><p>Todos ajudam você a apresentar o cardápio. Escolha o nível de apoio e organização que faz sentido agora.</p></div><span className="per-unit"><Layers3 size={15}/> Uma conta, seus estabelecimentos</span></div>
       <div className="plans-grid">
         {plans.map((plan) => <article className={`plan-card${plan.featured ? ' plan-featured' : ''}`} key={plan.name}>
           {plan.featured && <div className="plan-ribbon">MAIS ESCOLHIDO</div>}
@@ -70,12 +70,10 @@ export default function PlansPage() {
           <p className="plan-note">{plan.note}</p>
         </article>)}
       </div>
-      <div className="network-card"><div className="network-icon"><Store size={20}/></div><div className="network-copy"><span className="plans-label">PARA QUEM OPERA EM MAIS DE UM ENDEREÇO</span><h3>Rede</h3><p>Gestão centralizada de várias unidades. A cobrança acompanha a quantidade de estabelecimentos ativos.</p></div><div className="network-price"><strong>R$ 249,90</strong><span>/ mês · por unidade ativa</span><small>Valor total = unidades ativas × R$ 249,90</small></div></div>
+      <div className="network-card"><div className="network-icon"><Store size={20}/></div><div className="network-copy"><span className="plans-label">PARA QUEM TEM MAIS DE UM ESTABELECIMENTO</span><h3>Rede</h3><p>Tenha uma visão organizada dos seus estabelecimentos pela mesma conta e conte com orientação para começar.</p></div><div className="network-price"><strong>R$ 249,90</strong><span>/ mês</span><small>Valor mensal do plano Rede</small></div></div>
     </section>
 
-    <section className="assisted-card"><div className="assisted-icon"><Wrench size={19}/></div><div><span className="plans-label">PREFERE COMEÇAR COM AJUDA?</span><h2>Implantação assistida opcional</h2><p>A equipe Elevo pode ajudar a organizar o cadastro inicial do cardápio. O serviço é contratado separadamente; o valor depende da quantidade de produtos e do trabalho necessário.</p></div><span className="assisted-tag">OPCIONAL</span></section>
-
-    <section className="plans-faq"><h2>Feito para acompanhar sua operação</h2><div className="plans-faq-grid"><article><b>Vários estabelecimentos</b><p>Administre lojas diferentes pela mesma conta, mantendo cada cardápio separado.</p></article><article><b>Recursos para cada rotina</b><p>Combine atendimento, cozinha, mesas, estoque e gestão conforme as necessidades de cada unidade.</p></article><article><b>Equipamentos da sua operação</b><p>Conheça as opções para trabalhar com impressoras térmicas, balanças e leitores de código de barras.</p></article></div></section>
+    <section className="plans-faq"><h2>Um começo acompanhado de perto</h2><p className="plans-faq-intro">A orientação para organizar seu cardápio faz parte dos planos. Nossa equipe ajuda você a entender os primeiros passos e aproveitar os recursos escolhidos.</p><div className="plans-faq-grid"><article><b>Seu negócio, na mesma conta</b><p>Organize seus estabelecimentos e mantenha as informações de cada um no lugar.</p></article><article><b>Ajuda para começar</b><p>Conte com orientação para apresentar seus produtos e colocar seu cardápio em ordem.</p></article><article><b>Mais organização no dia a dia</b><p>Escolha recursos de atendimento e gestão para acompanhar a rotina do seu negócio.</p></article></div></section>
     <footer className="plans-footer"><Link href="/">✳ Cardápio Digital Pro</Link><span>Uma plataforma da Elevo Digital</span><Link href="/entrar"><ArrowLeft size={13}/> Acessar minha conta</Link></footer>
   </main>;
 }

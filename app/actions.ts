@@ -95,15 +95,19 @@ export async function createEstablishment(formData: FormData) {
   const planCode = String(formData.get('plan_code') || 'cardapio');
   const phone = String(formData.get('phone') || '').trim();
   const description = String(formData.get('description') || '').trim();
+  const tagline = String(formData.get('tagline') || '').trim();
+  const city = String(formData.get('city') || '').trim();
+  const address = String(formData.get('address') || '').trim();
+  const openingHours = String(formData.get('opening_hours') || '').trim();
   const destination = formData.get('initial_setup') === 'true' ? '/painel' : '/painel/novo-estabelecimento';
   if (!['cardapio', 'operacao', 'gestao', 'rede'].includes(planCode)) failAt(destination, 'Escolha um dos planos disponíveis para esta unidade.');
   if (name.length < 2 || name.length > 100) failAt(destination, 'Informe o nome do estabelecimento (2 a 100 caracteres).');
-  if (phone.length > 24 || description.length > 500) failAt(destination, 'Confira o WhatsApp e a descrição do estabelecimento.');
+  if (phone.length > 24 || description.length > 500 || tagline.length > 120 || city.length > 100 || address.length > 180 || openingHours.length > 180) failAt(destination, 'Confira os dados do perfil público.');
   if (slug.length < 3) slug = `loja-${crypto.randomUUID().slice(0, 5)}`;
-  let { error } = await supabase.rpc('create_establishment', { p_name: name, p_slug: slug, p_kind: kind, p_phone: phone, p_description: description, p_plan_code: planCode });
+  let { data: createdId, error } = await supabase.rpc('create_establishment', { p_name: name, p_slug: slug, p_kind: kind, p_phone: phone, p_description: description, p_plan_code: planCode });
   if (error?.code === '23505') {
     slug = `${slug.slice(0, 43).replace(/-+$/g, '')}-${crypto.randomUUID().slice(0, 6)}`;
-    ({ error } = await supabase.rpc('create_establishment', { p_name: name, p_slug: slug, p_kind: kind, p_phone: phone, p_description: description, p_plan_code: planCode }));
+    ({ data: createdId, error } = await supabase.rpc('create_establishment', { p_name: name, p_slug: slug, p_kind: kind, p_phone: phone, p_description: description, p_plan_code: planCode }));
   }
   if (error) failAt(destination,
     error.code === '23505' ? 'Não foi possível gerar um endereço único. Tente novamente.' :
@@ -111,8 +115,29 @@ export async function createEstablishment(formData: FormData) {
     error.message.includes('establishment_owner_required') ? 'Somente o proprietário da conta pode adicionar outra unidade.' :
     error.message.includes('network_plan_requires_multiple_units') ? 'O plano Rede é para contas com mais de uma unidade.' :
     'Não foi possível cadastrar a unidade. Confira os dados e se a migração de planos está aplicada no Supabase.');
+  const establishmentId = typeof createdId === 'string' ? createdId : Array.isArray(createdId) ? createdId[0]?.id : createdId?.id;
+  if (establishmentId) {
+    const profile = { tagline, city, address, opening_hours: openingHours };
+    const logoFile = formData.get('logo');
+    const coverFile = formData.get('cover');
+    const uploadAsset = async (file: FormDataEntryValue | null, kindName: 'logo' | 'cover') => {
+      if (!(file instanceof File) || !file.size) return null;
+      if (file.size > 5 * 1024 * 1024) failAt(destination, 'Cada imagem pode ter no máximo 5 MB.');
+      const bytes = new Uint8Array(await file.arrayBuffer());
+      const ext = detectImage(bytes);
+      if (!ext) failAt(destination, 'Use imagens JPEG, PNG ou WebP para o perfil.');
+      const path = `${establishmentId}/${kindName}.${ext}`;
+      const { error: uploadError } = await supabase.storage.from('establishment-assets').upload(path, bytes, { contentType: ext === 'jpg' ? 'image/jpeg' : `image/${ext}`, upsert: true });
+      if (uploadError) failAt(destination, 'Não foi possível enviar as imagens do perfil. Confira a migração do Storage e tente novamente.');
+      return path;
+    };
+    const logo_path = await uploadAsset(logoFile, 'logo');
+    const cover_path = await uploadAsset(coverFile, 'cover');
+    const { error: profileError } = await supabase.from('establishments').update({ ...profile, ...(logo_path ? { logo_path } : {}), ...(cover_path ? { cover_path } : {}) }).eq('id', establishmentId);
+    if (profileError) failAt(destination, 'O estabelecimento foi criado, mas não foi possível salvar o perfil. Recarregue e edite os dados em Configurar.');
+  }
   revalidatePath('/painel');
-  redirect('/painel');
+  redirect(establishmentId ? `/painel?estabelecimento=${encodeURIComponent(establishmentId)}` : '/painel');
 }
 
 function detectImage(bytes: Uint8Array): 'jpg' | 'png' | 'webp' | null {
@@ -200,8 +225,26 @@ export async function updateEstablishment(formData: FormData) {
   const kind = String(formData.get('kind') || '').trim();
   const phone = String(formData.get('phone') || '').trim();
   const description = String(formData.get('description') || '').trim();
+  const tagline = String(formData.get('tagline') || '').trim();
+  const city = String(formData.get('city') || '').trim();
+  const address = String(formData.get('address') || '').trim();
+  const openingHours = String(formData.get('opening_hours') || '').trim();
   if (!/^[\da-f-]{36}$/i.test(id) || name.length < 2 || slug.length < 3 || slug.length > 50) settingFail('Confira o nome e o endereço do cardápio.');
-  const { error } = await supabase.from('establishments').update({ name, slug, kind, phone, description }).eq('id', id);
+  if (tagline.length > 120 || city.length > 100 || address.length > 180 || openingHours.length > 180 || description.length > 500 || phone.length > 24) settingFail('Confira os limites dos dados do perfil.');
+  const uploadAsset = async (entry: FormDataEntryValue | null, type: 'logo' | 'cover') => {
+    if (!(entry instanceof File) || !entry.size) return undefined;
+    if (entry.size > 5 * 1024 * 1024) settingFail('Cada imagem pode ter no máximo 5 MB.');
+    const bytes = new Uint8Array(await entry.arrayBuffer());
+    const ext = detectImage(bytes);
+    if (!ext) settingFail('Use imagens JPEG, PNG ou WebP.');
+    const path = `${id}/${type}.${ext}`;
+    const { error } = await supabase.storage.from('establishment-assets').upload(path, bytes, { contentType: ext === 'jpg' ? 'image/jpeg' : `image/${ext}`, upsert: true });
+    if (error) settingFail('Não foi possível enviar a imagem. Confira o Storage do perfil e tente novamente.');
+    return path;
+  };
+  const logo_path = await uploadAsset(formData.get('logo'), 'logo');
+  const cover_path = await uploadAsset(formData.get('cover'), 'cover');
+  const { error } = await supabase.from('establishments').update({ name, slug, kind, phone, description, tagline, city, address, opening_hours: openingHours, ...(logo_path ? { logo_path } : {}), ...(cover_path ? { cover_path } : {}) }).eq('id', id);
   if (error) settingFail(error.code === '23505' ? 'Esse endereço já está em uso por outro estabelecimento.' : 'Não foi possível atualizar os dados.');
   revalidatePath('/painel');
   revalidatePath('/menu/[slug]', 'page');
