@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowUpRight, Check, ImagePlus, Plus, Scale, Sparkles, Store, UtensilsCrossed } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
+import { CopyMenuLink } from '@/app/components/copy-menu-link';
 import { addProduct, signOut } from '@/app/actions';
 import { DeleteProductForm } from '@/app/painel/delete-product-button';
 import { EstablishmentForm } from '@/app/painel/establishment-form';
@@ -78,7 +79,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <section className="dashboard-content dashboard-modern-content">
       <div className="dashboard-welcome">
         <div><span className="eyebrow"><span/> PAINEL DO ESTABELECIMENTO</span><h1>Olá, {establishment.name}</h1><p>Acompanhe seu cardápio e mantenha as informações do negócio em dia.</p></div>
-        <div className="dashboard-welcome-actions"><Link className="dashboard-import-link" href={`/painel/importar?estabelecimento=${establishment.id}`}><Sparkles size={16}/> Importar cardápio com IA</Link><Link className="dashboard-buffet-link" href={`/painel/buffet?estabelecimento=${establishment.id}`}><Scale size={16}/> Pesagem e comandas</Link><Link className="dashboard-add-product" href="#novo-produto"><Plus size={16}/> Cadastrar produto</Link></div>
+        <div className="dashboard-welcome-actions"><Link className="dashboard-import-link" href={`/painel/importar?estabelecimento=${establishment.id}`}><Sparkles size={16}/> Importar cardápio com IA</Link><Link className="dashboard-buffet-link" href={`/painel/buffet?estabelecimento=${establishment.id}`}><Scale size={16}/> Pesagem e comandas</Link><CopyMenuLink slug={establishment.slug} className="dashboard-share-menu"/><Link className="dashboard-add-product" href="#novo-produto"><Plus size={16}/> Cadastrar produto</Link></div>
       </div>
 
       <section className="dashboard-plan-card">
