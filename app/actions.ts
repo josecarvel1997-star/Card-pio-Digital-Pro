@@ -12,6 +12,18 @@ function publicSiteUrl() {
   const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, '');
   return configured || 'http://localhost:3100';
 }
+function confirmationEmailError(error: { code?: string; message?: string }) {
+  if (error.code === 'email_address_not_authorized') {
+    return 'O envio de confirmação para novos endereços ainda não está habilitado. Estamos configurando o serviço de e-mail. Tente novamente mais tarde.';
+  }
+  if (error.code === 'over_email_send_rate_limit' || error.code === 'over_request_rate_limit') {
+    return 'O limite temporário de e-mails foi atingido. Aguarde um pouco antes de tentar novamente.';
+  }
+  if (error.message?.toLowerCase().includes('redirect') && error.message.toLowerCase().includes('not allowed')) {
+    return 'O endereço de confirmação não está autorizado. Tente novamente mais tarde.';
+  }
+  return 'Não foi possível enviar a confirmação agora. Confira os dados e tente novamente mais tarde.';
+}
 
 export async function signIn(formData: FormData) {
   const email = String(formData.get('email') || '').trim().toLowerCase();
@@ -30,7 +42,7 @@ export async function signUp(formData: FormData) {
   if (fullName.length < 2 || !email.includes('@') || password.length < 10) fail('Informe nome, e-mail válido e senha com pelo menos 10 caracteres.');
   const supabase = await createClient();
   const { error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName }, emailRedirectTo: `${publicSiteUrl()}/auth/callback` } });
-  if (error) fail(error.message.includes('already registered') ? 'Este e-mail já está cadastrado.' : 'Não foi possível criar a conta. Tente novamente.');
+  if (error) fail(error.message.toLowerCase().includes('already registered') ? 'Este e-mail já está cadastrado.' : confirmationEmailError(error));
   redirect('/entrar?cadastro=confirmar');
 }
 
@@ -39,7 +51,7 @@ export async function resendConfirmation(formData: FormData) {
   if (!email || !email.includes('@')) failAt('/entrar?reenviar=1', 'Informe um e-mail válido.');
   const supabase = await createClient();
   const { error } = await supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: `${publicSiteUrl()}/auth/callback` } });
-  if (error) failAt('/entrar?reenviar=1', 'Não foi possível reenviar agora. Confira o e-mail e tente novamente.');
+  if (error) failAt('/entrar?reenviar=1', confirmationEmailError(error));
   redirect('/entrar?reenviado=1');
 }
 
