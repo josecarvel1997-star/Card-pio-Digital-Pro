@@ -39,8 +39,10 @@ export async function POST(request: Request) {
   });
   if (error) {
     console.error('Buffet weighing failed:', error.code || 'unknown');
-    return json(error.message.includes('invalid_weight') ? 'Peso inválido. Use um valor de 1 a 100.000 gramas.' : 'Não foi possível lançar esta pesagem. Confira a migração de comandas.', 500);
+    return json(error.message.includes('invalid_weight') ? 'Confira o peso informado e tente novamente.' : 'Não foi possível registrar esta pesagem. Tente novamente ou fale com o suporte.', 500);
   }
   revalidatePath('/painel/buffet');
-  return NextResponse.json({ entry: data?.[0] });
+  const entry = Array.isArray(data) ? data[0] : data;
+  if (!entry?.tab_id || !entry?.entry_id) return json('Não foi possível confirmar o registro. Tente novamente.', 500);
+  return NextResponse.json({ entry });
 }

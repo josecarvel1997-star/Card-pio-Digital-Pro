@@ -24,6 +24,6 @@ export default async function BuffetPage({ searchParams }: { searchParams: Promi
     .eq('establishment_id', establishment.id).eq('status', 'open').order('created_at', { ascending: false }).limit(50);
   return <main className="buffet-page">
     <header className="buffet-top"><Link href={`/painel?estabelecimento=${establishment.id}`}><ArrowLeft size={16}/> Voltar ao painel</Link><span><Scale size={17}/> Comandas do buffet</span><span>{establishment.name}</span></header>
-    <BuffetDesk establishmentId={establishment.id} establishmentName={establishment.name} initialPrice={establishment.buffet_price_per_kg ? Number(establishment.buffet_price_per_kg) : null} initialTabs={tabs ?? []} loadError={tabsError ? 'Não foi possível carregar as comandas. Confira se a atualização do módulo já foi aplicada.' : undefined}/>
+    <BuffetDesk establishmentId={establishment.id} establishmentName={establishment.name} initialPrice={establishment.buffet_price_per_kg ? Number(establishment.buffet_price_per_kg) : null} initialTabs={tabs ?? []} loadError={tabsError ? 'Não foi possível carregar as comandas agora. Atualize a página e tente novamente.' : undefined}/>
   </main>;
 }
