@@ -7,9 +7,9 @@ type PlanCode = 'cardapio' | 'operacao' | 'gestao' | 'rede';
 type PlanRow = { plan_code: PlanCode; status: 'active' | 'pending' | 'suspended'; price: number | string; billing_period: 'once' | 'monthly' };
 const planOptions: { code: PlanCode; name: string; price: number; billing: string; description: string; modules: string[] }[] = [
   { code: 'cardapio', name: 'Cardápio', price: 69.9, billing: 'pagamento único', description: 'Para publicar a vitrine digital de uma unidade.', modules: ['Produtos, categorias, fotos e preços', 'Link público do cardápio'] },
-  { code: 'operacao', name: 'Operação', price: 89.9, billing: 'por unidade / mês', description: 'Para uma unidade com atendimento e pedidos.', modules: ['Inclui Cardápio', 'PDV, pedidos, cozinha, mesas e delivery (em implantação)'] },
-  { code: 'gestao', name: 'Gestão', price: 149.9, billing: 'por unidade / mês', description: 'Para ampliar o controle administrativo da unidade.', modules: ['Inclui Operação', 'Estoque, clientes, fornecedores e financeiro (em implantação)'] },
-  { code: 'rede', name: 'Rede', price: 249.9, billing: 'por unidade ativa / mês', description: 'Para administrar uma operação com várias unidades.', modules: ['Inclui Gestão', 'Visão centralizada da rede (em implantação)'] },
+  { code: 'operacao', name: 'Operação', price: 89.9, billing: 'por mês', description: 'Para organizar o atendimento e os pedidos.', modules: ['Tudo do Cardápio', 'Pedidos, preparo e atendimento'] },
+  { code: 'gestao', name: 'Gestão', price: 149.9, billing: 'por mês', description: 'Para acompanhar a rotina e os resultados do negócio.', modules: ['Tudo de Operação', 'Estoque, clientes, fornecedores e contas'] },
+  { code: 'rede', name: 'Rede', price: 249.9, billing: 'por mês', description: 'Para acompanhar todos os seus estabelecimentos em conjunto.', modules: ['Tudo de Gestão', 'Visão conjunta dos estabelecimentos'] },
 ];
 const rank: Record<PlanCode, number> = { cardapio: 0, operacao: 1, gestao: 2, rede: 3 };
 const money = (value: number) => value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -34,11 +34,11 @@ export function EstablishmentForm({ error, initial = false, existingUnits = 0, c
       {initial ? <input type="hidden" name="plan_code" value="cardapio"/> : <>
         <section className="unit-plan-context" aria-label="Resumo da conta">
           <strong>{existingUnits} {existingUnits === 1 ? 'unidade cadastrada' : 'unidades cadastradas'}</strong>
-          <span>Plano recomendado com base nas unidades ativas: <b>{planOptions.find((plan) => plan.code === recommended)?.name}</b>. Você pode escolher outro plano para esta unidade.</span>
-          {(activeMonthly > 0 || pendingMonthly > 0) && <span>Planos ativos: {money(activeMonthly)}{pendingMonthly > 0 ? ` · pendentes de confirmação: ${money(pendingMonthly)}` : ''}</span>}
+          <span>Com base nos planos atuais, sugerimos <b>{planOptions.find((plan) => plan.code === recommended)?.name}</b>. Você pode escolher outra opção para este estabelecimento.</span>
+          {(activeMonthly > 0 || pendingMonthly > 0) && <span>Mensalidade atual: {money(activeMonthly)}{pendingMonthly > 0 ? ` · aguardando confirmação: ${money(pendingMonthly)}` : ''}</span>}
         </section>
         <fieldset className="unit-plan-options">
-          <legend>Escolha o plano desta unidade</legend>
+          <legend>Escolha o plano para este estabelecimento</legend>
           {planOptions.map((plan) => <label className={`unit-plan-option${selected === plan.code ? ' selected' : ''}`} key={plan.code}>
             <input type="radio" name="plan_code" value={plan.code} checked={selected === plan.code} onChange={() => setSelected(plan.code)}/>
             <span className="unit-plan-option-main"><b>{plan.name}</b><small>{plan.description}</small><small>{plan.modules.join(' · ')}</small></span>
@@ -46,9 +46,9 @@ export function EstablishmentForm({ error, initial = false, existingUnits = 0, c
           </label>)}
         </fieldset>
         <section className="unit-plan-summary" aria-live="polite">
-          <strong>Resumo para esta unidade</strong>
-          <span>{selected === 'cardapio' ? `${money(option.price)} em pagamento único` : `${money(option.price)} por mês para esta unidade`}</span>
-          <small>Estimativa mensal após confirmar as unidades pendentes: {money(estimatedMonthly)}. Considera planos ativos, pendentes e esta nova unidade. A escolha não troca os planos anteriores.</small>
+          <strong>Resumo da sua escolha</strong>
+          <span>{selected === 'cardapio' ? `${money(option.price)} em pagamento único` : `${money(option.price)} por mês`}</span>
+          <small>{selected === 'cardapio' ? 'Sem mensalidade para este plano.' : `Com esta escolha, sua mensalidade estimada será de ${money(estimatedMonthly)} após a confirmação. Os planos dos outros estabelecimentos permanecem como estão.`}</small>
         </section>
       </>}
       <section className="profile-form-section"><div><span className="eyebrow">01 · APRESENTAÇÃO</span><h2>Como seus clientes vão conhecer o negócio</h2><p>Essas informações aparecem no perfil público do cardápio.</p></div>
