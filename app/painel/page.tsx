@@ -94,8 +94,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       <div className="dashboard-columns dashboard-modern-columns">
         <section className="panel settings-panel dashboard-create-product" id="novo-produto">
-          <div className="dashboard-panel-heading"><div className="dashboard-product-title-row"><div><span className="eyebrow">SEU CARDÁPIO</span><h2>Novo produto</h2></div><Link className="dashboard-import-link" href={`/painel/importar?estabelecimento=${establishment.id}`}><Sparkles size={15}/> Importar cardápio com IA</Link></div><p>Inclua nome e preço. A foto ajuda o cliente a escolher.</p></div>
-          <form className="product-form" action={addProduct} encType="multipart/form-data">
+          <div className="dashboard-panel-heading"><span className="eyebrow">SEU CARDÁPIO</span><h2>Cadastro de produtos</h2><p>Cadastre um item ou importe seu cardápio para revisar tudo em conjunto.</p></div>
+          <nav className="product-entry-modes" aria-label="Escolha como adicionar produtos">
+            <a className="selected" href="#cadastro-manual"><Plus size={15}/><span><strong>Cadastro manual</strong><small>Adicionar um produto</small></span></a>
+            <Link href={`/painel/importar?estabelecimento=${establishment.id}`}><Sparkles size={16}/><span><strong>Importar com IA</strong><small>Enviar foto, PDF ou planilha</small></span><ArrowUpRight size={14}/></Link>
+          </nav>
+          <form className="product-form" id="cadastro-manual" action={addProduct} encType="multipart/form-data">
             <input type="hidden" name="establishment_id" value={establishment.id}/>
             <label>Nome do produto<input name="name" required minLength={1} maxLength={120} placeholder="Ex.: Hambúrguer da casa"/></label>
             <div className="form-line"><label>Categoria<input name="category" maxLength={70} placeholder="Ex.: Lanches"/></label><label>Preço (R$)<input name="price" type="number" min="0.01" max="99999999" step="0.01" required placeholder="0,00"/></label></div>

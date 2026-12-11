@@ -2,7 +2,7 @@
 
 import Image from 'next/image';
 import { useState } from 'react';
-import { Check, Copy, Download, ExternalLink, QrCode, Share2 } from 'lucide-react';
+import { Check, Download, ExternalLink, MessageCircle, QrCode, Share2 } from 'lucide-react';
 import QRCode from 'qrcode';
 
 const publicOrigin = 'https://cardapiodigitalpro.pro';
@@ -13,15 +13,6 @@ export function ShareMenu({ slug, establishmentName, className = '' }: { slug: s
   const [status, setStatus] = useState('');
   const url = `${publicOrigin}/menu/${slug}`;
 
-  async function copyLink() {
-    try {
-      await navigator.clipboard.writeText(url);
-      setStatus('Link copiado. Agora é só enviar para seus clientes.');
-    } catch {
-      setStatus(`Não foi possível copiar. Use este endereço: ${url}`);
-    }
-  }
-
   async function shareLink() {
     if (navigator.share) {
       try {
@@ -29,11 +20,12 @@ export function ShareMenu({ slug, establishmentName, className = '' }: { slug: s
         setStatus('Cardápio compartilhado.');
       } catch (error) {
         if (error instanceof Error && error.name === 'AbortError') return;
-        setStatus('Não foi possível abrir o compartilhamento. Você pode copiar o link.');
+        window.open(`https://wa.me/?text=${encodeURIComponent(`Confira o cardápio de ${establishmentName}: ${url}`)}`, '_blank', 'noopener,noreferrer');
       }
       return;
     }
-    await copyLink();
+    window.open(`https://wa.me/?text=${encodeURIComponent(`Confira o cardápio de ${establishmentName}: ${url}`)}`, '_blank', 'noopener,noreferrer');
+    setStatus('Seu WhatsApp foi aberto com o cardápio pronto para enviar.');
   }
 
   async function showQr() {
@@ -61,8 +53,8 @@ export function ShareMenu({ slug, establishmentName, className = '' }: { slug: s
     {open && <section className="share-menu-popover" role="dialog" aria-label={`Compartilhar cardápio de ${establishmentName}`}>
       <div className="share-menu-heading"><div><strong>Leve seu cardápio aos clientes</strong><span>Envie o link ou use o QR Code no balcão.</span></div><button type="button" className="share-menu-close" aria-label="Fechar opções de compartilhamento" onClick={() => setOpen(false)}>×</button></div>
       <div className="share-menu-options">
-        <button type="button" onClick={shareLink}><Share2 size={15}/> Compartilhar…</button>
-        <button type="button" onClick={copyLink}><Copy size={15}/> Copiar link</button>
+        <button type="button" onClick={shareLink}><Share2 size={15}/> Outras opções</button>
+        <a href={`https://wa.me/?text=${encodeURIComponent(`Confira o cardápio de ${establishmentName}: ${url}`)}`} target="_blank" rel="noopener noreferrer"><MessageCircle size={15}/> Enviar pelo WhatsApp</a>
         <a href={url} target="_blank" rel="noopener noreferrer"><ExternalLink size={15}/> Abrir cardápio</a>
         <button type="button" onClick={qrData ? downloadQr : showQr}>{qrData ? <Download size={15}/> : <QrCode size={15}/>} {qrData ? 'Baixar QR Code' : 'Gerar QR Code'}</button>
       </div>
