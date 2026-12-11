@@ -23,7 +23,8 @@ $$;
 revoke all on function public.is_platform_admin() from public, anon;
 grant execute on function public.is_platform_admin() to authenticated;
 
-create or replace function public.admin_list_customers(p_search text default '')
+drop function if exists public.admin_list_customers(text);
+create function public.admin_list_customers(p_search text default '')
 returns table (
   account_id uuid,
   account_name text,
@@ -40,17 +41,11 @@ returns table (
   billing_period text,
   plan_price numeric
 )
-language plpgsql
+language sql
 stable
 security definer
 set search_path = ''
 as $$
-begin
-  if not public.is_platform_admin() then
-    raise exception 'platform_admin_required' using errcode = '42501';
-  end if;
-
-  return query
   select
     u.id,
     coalesce(nullif(p.full_name, ''), u.email),
@@ -71,13 +66,13 @@ begin
   left join public.establishment_members em on em.user_id = u.id and em.role = 'owner'
   left join public.establishments e on e.id = em.establishment_id
   left join public.establishment_plans ep on ep.establishment_id = e.id
-  where coalesce(p_search, '') = ''
+  where public.is_platform_admin()
+    and (coalesce(p_search, '') = ''
     or u.email ilike '%' || p_search || '%'
     or coalesce(p.full_name, '') ilike '%' || p_search || '%'
     or coalesce(e.name, '') ilike '%' || p_search || '%'
-    or coalesce(e.phone, '') ilike '%' || p_search || '%'
+    or coalesce(e.phone, '') ilike '%' || p_search || '%')
   order by u.created_at desc, e.created_at desc nulls last;
-end;
 $$;
 
 revoke all on function public.admin_list_customers(text) from public, anon;
