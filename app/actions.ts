@@ -7,6 +7,11 @@ import { revalidatePath } from 'next/cache';
 const slugify = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const fail = (message: string): never => redirect(`/entrar?erro=${encodeURIComponent(message)}`);
 const failAt = (path: string, message: string): never => redirect(path + (path.includes('?') ? '&' : '?') + 'erro=' + encodeURIComponent(message));
+function publicSiteUrl() {
+  if (process.env.NODE_ENV === 'production') return 'https://cardapiodigitalpro.pro';
+  const configured = process.env.NEXT_PUBLIC_SITE_URL?.trim().replace(/\/+$/, '');
+  return configured || 'http://localhost:3100';
+}
 
 export async function signIn(formData: FormData) {
   const email = String(formData.get('email') || '').trim().toLowerCase();
@@ -24,17 +29,25 @@ export async function signUp(formData: FormData) {
   const password = String(formData.get('password') || '');
   if (fullName.length < 2 || !email.includes('@') || password.length < 10) fail('Informe nome, e-mail válido e senha com pelo menos 10 caracteres.');
   const supabase = await createClient();
-  const { error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName }, emailRedirectTo: `${process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3100'}/auth/callback` } });
+  const { error } = await supabase.auth.signUp({ email, password, options: { data: { full_name: fullName }, emailRedirectTo: `${publicSiteUrl()}/auth/callback` } });
   if (error) fail(error.message.includes('already registered') ? 'Este e-mail já está cadastrado.' : 'Não foi possível criar a conta. Tente novamente.');
   redirect('/entrar?cadastro=confirmar');
+}
+
+export async function resendConfirmation(formData: FormData) {
+  const email = String(formData.get('email') || '').trim().toLowerCase();
+  if (!email || !email.includes('@')) failAt('/entrar?reenviar=1', 'Informe um e-mail válido.');
+  const supabase = await createClient();
+  const { error } = await supabase.auth.resend({ type: 'signup', email, options: { emailRedirectTo: `${publicSiteUrl()}/auth/callback` } });
+  if (error) failAt('/entrar?reenviar=1', 'Não foi possível reenviar agora. Confira o e-mail e tente novamente.');
+  redirect('/entrar?reenviado=1');
 }
 
 export async function requestPasswordReset(formData: FormData) {
   const email = String(formData.get('email') || '').trim().toLowerCase();
   if (!email || !email.includes('@')) failAt('/recuperar-senha', 'Informe um e-mail válido.');
   const supabase = await createClient();
-  const siteUrl = (process.env.NEXT_PUBLIC_SITE_URL || 'http://localhost:3100').replace(/\/$/, '');
-  const redirectTo = `${siteUrl}/auth/callback?next=${encodeURIComponent('/redefinir-senha')}`;
+  const redirectTo = `${publicSiteUrl()}/auth/callback?next=${encodeURIComponent('/redefinir-senha')}`;
   const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo });
   if (error) failAt('/recuperar-senha', 'Não foi possível enviar o link agora. Confira a configuração de e-mail e tente novamente.');
   redirect('/recuperar-senha?enviado=1');

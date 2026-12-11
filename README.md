@@ -23,14 +23,15 @@ Abra <http://localhost:3100>.
 2. Copie a Project URL e a chave pública/publishable para `.env.local`. Nunca use a service-role key no navegador nem a envie ao Git.
 3. Execute as migrações SQL em ordem: `202610260001_initial_multitenant_catalog.sql`, `202612110001_establishment_plans.sql` e `202612110002_plan_unit_access.sql`.
 4. A migração inicial cria perfis, estabelecimentos, membros, catálogo, políticas RLS e bucket de imagens. A segunda registra o plano e o preço por unidade. A terceira limita o cadastro ao proprietário, serializa a criação da primeira unidade e publica somente estabelecimentos com plano ativo.
-5. Em Authentication → URL Configuration, defina o Site URL e permita o callback `/auth/callback` e o retorno de recuperação `/auth/callback?next=%2Fredefinir-senha`. Em produção, adicione as URLs com o domínio definitivo e configure um provedor SMTP próprio para envio confiável dos e-mails de autenticação.
-6. Cadastre uma conta em `/cadastro`, confirme o e-mail se a confirmação estiver habilitada e entre em `/entrar`.
-7. O primeiro estabelecimento recebe o plano Cardápio. Nas unidades adicionais, o formulário recomenda um plano com base nos planos ativos e apresenta a estimativa mensal da conta. Toda unidade adicional fica pendente e não aparece no cardápio público até a confirmação do pagamento; após receber o valor, altere `establishment_plans.status` para `active` no Supabase. A migração sincroniza a publicação automaticamente.
-8. Cada membro autenticado só administra estabelecimentos associados à sua conta; identificadores públicos têm unicidade global.
+5. Em Authentication → URL Configuration, defina o Site URL como `https://cardapiodigitalpro.pro` e permita `https://cardapiodigitalpro.pro/auth/callback`, `https://cardapiodigitalpro.pro/auth/callback?next=%2Fredefinir-senha` e, se necessário, a URL `www`. Em produção, configure um provedor SMTP próprio para envio confiável dos e-mails de autenticação.
+6. Para aplicar o branding da confirmação no projeto Supabase hospedado, abra Authentication → Email Templates → Confirm signup, use o assunto `Confirme seu e-mail | Cardápio Digital Pro` e cole o HTML de `supabase/templates/confirmation.html`. O arquivo do repositório é o modelo pronto; projetos hospedados exigem salvar o template no painel ou pela Management API.
+7. Cadastre uma conta em `/cadastro`, confirme o e-mail e entre em `/entrar`. Se o link expirou ou abriu um endereço incorreto, use “Reenviar” na tela de entrada para receber outro.
+8. O primeiro estabelecimento recebe o plano Cardápio. Nas unidades adicionais, o formulário recomenda um plano com base nos planos ativos e apresenta a estimativa mensal da conta. Toda unidade adicional fica pendente e não aparece no cardápio público até a confirmação do pagamento; após receber o valor, altere `establishment_plans.status` para `active` no Supabase. A migração sincroniza a publicação automaticamente.
+9. Cada membro autenticado só administra estabelecimentos associados à sua conta; identificadores públicos têm unicidade global.
 
 ## Fluxos incluídos
 
-- Cadastro e login por e-mail/senha, encerramento de sessão, confirmação de e-mail e recuperação de senha.
+- Cadastro e login por e-mail/senha, encerramento de sessão, confirmação e reenvio de e-mail e recuperação de senha.
 - Criação de estabelecimentos com associação transacional do primeiro usuário como owner; somente proprietários podem adicionar novas unidades.
 - Painel com alternância entre estabelecimentos associados à mesma conta do proprietário.
 - Plano e situação de cada unidade exibidos no painel; formulário recomenda opções, diferencia pagamento único e mensal e calcula o custo recorrente estimado da conta.
