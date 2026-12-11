@@ -1,5 +1,5 @@
 import Link from 'next/link';
-import { ArrowDown, ArrowRight, Check, CircleDollarSign, ClipboardList, CookingPot, Gauge, Layers3, LayoutDashboard, MapPin, MessageCircle, Search, ShoppingBasket, Smartphone, Store, UtensilsCrossed } from 'lucide-react';
+import { ArrowDown, ArrowRight, Check, ClipboardList, CookingPot, Gauge, Layers3, LayoutDashboard, MapPin, MessageCircle, Search, ShoppingBasket, Smartphone, Store, UtensilsCrossed } from 'lucide-react';
 
 const areas = [
   { title: 'Cardápio digital', icon: UtensilsCrossed, summary: 'Apresente seus produtos com uma vitrine profissional para cada estabelecimento.', features: ['Cadastre produtos, categorias, fotos e preços', 'Compartilhe uma página própria para cada unidade', 'Mantenha as informações organizadas por negócio'] },
@@ -20,7 +20,7 @@ const planNames = [
 export default function Home() {
   return <main className="marketing">
     <header className="marketing-header">
-      <Link className="auth-brand" href="/"><span className="brand-mark">✳</span><span>cardápio<span className="accent">.</span><small>ELEVO DIGITAL</small></span></Link>
+      <Link className="auth-brand" href="/"><span className="brand-mark">✳</span><span>Cardápio Digital Pro</span></Link>
       <nav><a href="#plataforma">Plataforma</a><a href="#como-funciona">Como funciona</a><Link href="/planos">Planos</Link><Link href="/entrar">Entrar</Link></nav>
       <Link href="/cadastro" className="primary-button">Criar meu acesso <ArrowRight size={15}/></Link>
     </header>
@@ -69,11 +69,10 @@ export default function Home() {
 
     <section className="home-plans" id="planos"><div className="home-plans-heading"><div><span className="eyebrow">PLANOS POR UNIDADE</span><h2>Comece no tamanho certo.</h2><p>A primeira unidade começa pelo Cardápio. Nas próximas, escolha o nível adequado para cada operação.</p></div><Link className="plain-link" href="/planos">Comparar planos <ArrowRight size={14}/></Link></div>
       <div className="home-plan-grid">{planNames.map((plan,index)=><article key={plan.name} className={index===1?'home-plan-featured':''}><span>{plan.name}</span><strong>{plan.price}</strong><small>{plan.unit}</small><p>{plan.label}</p></article>)}</div>
-      <div className="home-plan-note"><CircleDollarSign size={16}/><span><b>Sem confundir as unidades.</b> Planos mensais são cobrados por unidade; o plano Rede informa o valor de cada unidade ativa.</span></div>
     </section>
 
     <section className="marketing-cta"><div><small>ELEVO DIGITAL · CARDÁPIO DIGITAL PRO</small><h2>Deixe seu negócio pronto para ser encontrado.</h2><p>Crie sua conta, apresente seu cardápio e organize seus estabelecimentos em um só lugar.</p></div><Link href="/cadastro" className="button-light">Começar agora <ArrowRight size={16}/></Link></section>
-    <footer className="marketing-footer"><Link className="auth-brand" href="/"><span className="brand-mark">✳</span><span>cardápio<span className="accent">.</span><small>ELEVO DIGITAL</small></span></Link><span>Cardápio Digital Pro · Uma plataforma da Elevo Digital</span><Link href="/planos">Conhecer planos</Link></footer>
+    <footer className="marketing-footer"><Link className="auth-brand" href="/"><span className="brand-mark">✳</span><span>Cardápio Digital Pro</span></Link><span>Uma plataforma da Elevo Digital</span><Link href="/planos">Conhecer planos</Link></footer>
     <a className="home-whatsapp" href="https://wa.me/5511959130463?text=Ol%C3%A1%2C%20quero%20conhecer%20o%20Card%C3%A1pio%20Digital%20Pro." target="_blank" rel="noopener noreferrer" aria-label="Fale com a gente pelo WhatsApp">
       <MessageCircle size={21} aria-hidden="true"/><span>Fale com a gente</span>
     </a>

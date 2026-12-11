@@ -39,7 +39,7 @@ export const metadata = {
 export default function PlansPage() {
   return <main className="plans-page">
     <header className="plans-header">
-      <Link className="auth-brand" href="/"><span className="brand-mark">✳</span><span>cardápio<span className="accent">.</span><small>ELEVO DIGITAL</small></span></Link>
+      <Link className="auth-brand" href="/"><span className="brand-mark">✳</span><span>Cardápio Digital Pro</span></Link>
       <nav><Link href="/">Início</Link><Link href="/entrar">Entrar</Link><Link className="plans-login" href="/cadastro">Criar acesso <ArrowRight size={14}/></Link></nav>
     </header>
 
