@@ -13,7 +13,7 @@ export default async function EstablishmentSettings({ searchParams }: { searchPa
   const claims = claimsData?.claims;
   if (!claims) redirect('/entrar');
   const { data: rows } = await supabase.from('establishment_members').select('establishment_id,establishments(*)').eq('user_id', claims.sub);
-  const row = rows?.find((x: any) => x.establishment_id === q.estabelecimento) ?? rows?.[0];
+  const row = q.estabelecimento ? rows?.find((x: any) => x.establishment_id === q.estabelecimento) : rows?.[0];
   if (!row) notFound();
   const business = Array.isArray(row.establishments) ? row.establishments[0] : row.establishments;
   if (!business) notFound();

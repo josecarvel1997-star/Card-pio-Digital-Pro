@@ -163,6 +163,7 @@ export async function addProduct(formData: FormData) {
   const description = String(formData.get('description') || '').trim();
   const priceText = String(formData.get('price') || '').replace(',', '.');
   const price = Number(priceText);
+  const isWeighted = formData.get('is_weighted') === 'on';
   if (!/^[\da-f-]{36}$/i.test(establishmentId) || name.length < 1 || name.length > 120 || !Number.isFinite(price) || price <= 0 || price > 99999999) productFail('Confira os dados e o preço do produto.');
 
   const { data: membership } = await supabase.from('establishment_members').select('establishment_id').eq('establishment_id', establishmentId).eq('user_id', claims.sub).maybeSingle();
@@ -186,13 +187,13 @@ export async function addProduct(formData: FormData) {
     imagePath = `${establishmentId}/${productId}.${ext}`;
     const { error: uploadError } = await supabase.storage.from('product-images').upload(imagePath, bytes, { contentType: ext === 'jpg' ? 'image/jpeg' : `image/${ext}`, upsert: false });
     if (uploadError) productFail('Não foi possível enviar a imagem. Confira a configuração do Storage e tente novamente.');
-    const { error: insertError } = await supabase.from('products').insert({ id: productId, establishment_id: establishmentId, category_id: categoryId, name, description, price: price.toFixed(2), image_path: imagePath, is_available: formData.get('is_available') === 'on' });
+    const { error: insertError } = await supabase.from('products').insert({ id: productId, establishment_id: establishmentId, category_id: categoryId, name, description, price: price.toFixed(2), image_path: imagePath, is_available: formData.get('is_available') === 'on', is_weighted: isWeighted });
     if (insertError) {
       await supabase.storage.from('product-images').remove([imagePath]);
       productFail('Não foi possível salvar o produto.');
     }
   } else {
-    const { error } = await supabase.from('products').insert({ establishment_id: establishmentId, category_id: categoryId, name, description, price: price.toFixed(2), is_available: formData.get('is_available') === 'on' });
+    const { error } = await supabase.from('products').insert({ establishment_id: establishmentId, category_id: categoryId, name, description, price: price.toFixed(2), is_available: formData.get('is_available') === 'on', is_weighted: isWeighted });
     if (error) productFail('Não foi possível salvar o produto.');
   }
   revalidatePath('/painel');
@@ -285,7 +286,7 @@ export async function updateProduct(formData: FormData) {
     if (uploadError) productFail('Não foi possível enviar a imagem. Tente novamente.');
     newPath = uploadedPath;
   } else if (formData.get('remove_image') === 'on') newPath = null;
-  const { error } = await supabase.from('products').update({ name, description, price: price.toFixed(2), image_path: newPath, is_available: formData.get('is_available') === 'on' }).eq('id', productId).eq('establishment_id', establishmentId);
+  const { error } = await supabase.from('products').update({ name, description, price: price.toFixed(2), image_path: newPath, is_available: formData.get('is_available') === 'on', is_weighted: formData.get('is_weighted') === 'on' }).eq('id', productId).eq('establishment_id', establishmentId);
   if (error) {
     if (uploadedPath) await supabase.storage.from('product-images').remove([uploadedPath]);
     productFail('Não foi possível atualizar o produto.');

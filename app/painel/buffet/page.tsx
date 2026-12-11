@@ -16,11 +16,15 @@ export default async function BuffetPage({ searchParams }: { searchParams: Promi
   const { data: memberships, error } = await supabase.from('establishment_members')
     .select('establishment_id,establishments(id,name,buffet_price_per_kg)').eq('user_id', userId);
   if (error) return <main className="setup-card"><h1>Não foi possível abrir as comandas</h1><p>Atualize a página. Se o problema continuar, fale com o suporte.</p></main>;
-  const selected = (memberships ?? []).find((row: any) => row.establishment_id === query.estabelecimento) ?? memberships?.[0];
+  const selected = query.estabelecimento
+    ? (memberships ?? []).find((row: any) => row.establishment_id === query.estabelecimento)
+    : memberships?.[0];
   const establishment = Array.isArray((selected as any)?.establishments) ? (selected as any).establishments[0] : (selected as any)?.establishments;
   if (!establishment) redirect('/painel');
+  const { data: weightedProducts, error: productsError } = await supabase.from('products')
+    .select('id,name,price').eq('establishment_id', establishment.id).eq('is_weighted', true).eq('is_available', true).order('name');
   const { data: tabs, error: tabsError } = await supabase.from('service_tabs')
-    .select('id,barcode,customer_label,total,created_at,status,service_tab_entries(id,weight_grams,price_per_kg,amount,created_at)')
+    .select('id,barcode,customer_label,total,created_at,status,service_tab_entries(id,product_name,weight_grams,price_per_kg,amount,created_at)')
     .eq('establishment_id', establishment.id).eq('status', 'open').order('created_at', { ascending: false }).limit(50);
   return <main className="buffet-page">
     <header className="buffet-top">
@@ -31,6 +35,6 @@ export default async function BuffetPage({ searchParams }: { searchParams: Promi
       </nav>
       <span className="buffet-current-store">{establishment.name}</span>
     </header>
-    <BuffetDesk establishmentId={establishment.id} establishmentName={establishment.name} initialPrice={establishment.buffet_price_per_kg ? Number(establishment.buffet_price_per_kg) : null} initialTabs={tabs ?? []} loadError={tabsError ? 'Não foi possível carregar as comandas agora. Atualize a página e tente novamente.' : undefined}/>
+    <BuffetDesk establishmentId={establishment.id} establishmentName={establishment.name} initialPrice={establishment.buffet_price_per_kg ? Number(establishment.buffet_price_per_kg) : null} weightedProducts={productsError ? [] : weightedProducts ?? []} initialTabs={tabs ?? []} loadError={tabsError ? 'Não foi possível carregar as comandas agora. Atualize a página e tente novamente.' : undefined}/>
   </main>;
 }

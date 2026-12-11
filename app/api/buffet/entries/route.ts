@@ -15,6 +15,7 @@ export async function POST(request: Request) {
   let body: Record<string, unknown>;
   try { body = await request.json(); } catch { return json('Confira os dados e tente novamente.', 400); }
   const establishmentId = typeof body.establishmentId === 'string' ? body.establishmentId : '';
+  const productId = typeof body.productId === 'string' ? body.productId : null;
   const barcode = typeof body.barcode === 'string' ? body.barcode.trim() : '';
   const customer = typeof body.customer === 'string' ? body.customer.trim().slice(0, 100) : '';
   const grams = Number(body.weightGrams);
@@ -29,13 +30,17 @@ export async function POST(request: Request) {
   const { data: membership } = await supabase.from('establishment_members').select('establishment_id')
     .eq('establishment_id', establishmentId).eq('user_id', userId).maybeSingle();
   if (!membership) return json('Você não tem acesso a este estabelecimento.', 403);
-  const { data: establishment } = await supabase.from('establishments').select('buffet_price_per_kg')
+  const { data: product } = productId ? await supabase.from('products').select('id,name,price,is_weighted,is_available')
+    .eq('id', productId).eq('establishment_id', establishmentId).maybeSingle() : { data: null };
+  if (productId && (!product || !product.is_weighted || !product.is_available)) return json('Escolha um produto por peso disponível neste estabelecimento.', 400);
+  const { data: establishment } = product ? { data: null } : await supabase.from('establishments').select('buffet_price_per_kg')
     .eq('id', establishmentId).maybeSingle();
-  const price = Number(establishment?.buffet_price_per_kg);
+  const price = Number(product?.price ?? establishment?.buffet_price_per_kg);
   if (!Number.isFinite(price) || price <= 0) return json('Defina o preço do quilo antes de lançar pesagens.', 409);
   const { data, error } = await supabase.rpc('record_buffet_weighing', {
     p_establishment_id: establishmentId, p_barcode: barcode,
     p_weight_grams: grams, p_price_per_kg: price, p_customer_label: customer,
+    p_product_id: product?.id ?? null, p_product_name: product?.name ?? 'Buffet por quilo',
   });
   if (error) {
     console.error('Buffet weighing failed:', error.code || 'unknown');
@@ -44,5 +49,5 @@ export async function POST(request: Request) {
   revalidatePath('/painel/buffet');
   const entry = Array.isArray(data) ? data[0] : data;
   if (!entry?.tab_id || !entry?.entry_id) return json('Não foi possível confirmar o registro. Tente novamente.', 500);
-  return NextResponse.json({ entry });
+  return NextResponse.json({ entry, product: product ? { id: product.id, name: product.name, price: Number(product.price) } : null });
 }
