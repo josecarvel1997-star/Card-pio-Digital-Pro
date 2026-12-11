@@ -4,6 +4,8 @@ Plataforma multiestabelecimento reutilizável da Elevo Digital. Cada restaurante
 
 O repositório contém o aplicativo funcional em Next.js e uma apresentação visual estática para divulgação. `index.html`, `menu-demo.html` e `painel-demo.html` são protótipos promocionais; as telas e dados ilustrativos deles não representam operações persistidas. O aplicativo funcional começa na página inicial Next.js e precisa de um projeto Supabase configurado.
 
+O projeto Supabase separado do Cardápio Digital Pro está provisionado na região São Paulo. A migração inicial já foi aplicada nele. A configuração local usa `.env.local`, que é ignorado pelo Git; não publique esse arquivo.
+
 ## Executar localmente
 
 Requer Node.js 22+, pnpm e dependências instaladas. Duplique `.env.example` como `.env.local` e preencha a URL, a chave pública do projeto Supabase e a URL pública da aplicação. Em seguida:
@@ -17,9 +19,9 @@ Abra <http://localhost:3100>.
 
 ## Preparar Supabase
 
-1. Crie um projeto Supabase para desenvolvimento.
-2. Copie a Project URL e a chave pública/anon para `.env.local`. Nunca use a service-role key no navegador nem a envie ao Git.
-3. Execute `supabase/migrations/202610260001_initial_multitenant_catalog.sql` no SQL Editor do projeto.
+1. Para uma instalação nova, crie um projeto Supabase dedicado ao Cardápio Digital Pro.
+2. Copie a Project URL e a chave pública/publishable para `.env.local`. Nunca use a service-role key no navegador nem a envie ao Git.
+3. Execute `supabase/migrations/202610260001_initial_multitenant_catalog.sql` no SQL Editor apenas uma vez por projeto.
 4. A migração cria os perfis estruturais, estabelecimentos, membros, categorias, produtos, políticas RLS e o bucket público `product-images` com escrita protegida.
 5. Em Authentication → URL Configuration, defina o Site URL e adicione `http://localhost:3100/auth/callback` às URLs de redirecionamento. Em produção, adicione o domínio definitivo.
 6. Cadastre uma conta em `/cadastro`, confirme o e-mail se a confirmação estiver habilitada e entre em `/entrar`.
@@ -51,6 +53,8 @@ O banco e o fluxo de autenticação precisam ser verificados em um projeto Supab
 ## Evolução do produto
 
 A implantação comercial e a sequência de módulos planejados estão em [ROADMAP.md](ROADMAP.md). Os recursos descritos como futuros não estão disponíveis no sistema atual.
+
+As hipóteses de planos, modelo por estabelecimento, sequência de liberação e requisitos para cobrança recorrente estão em [PLANOS-COMERCIAIS.md](PLANOS-COMERCIAIS.md). Valores são propostas para validação; o aplicativo ainda não processa assinaturas nem bloqueia módulos por plano.
 
 ## Prévia navegável dos módulos
 
