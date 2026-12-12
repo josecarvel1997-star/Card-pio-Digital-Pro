@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { checkEstablishmentFeature } from '@/lib/plans/access';
 
 export const runtime = 'nodejs';
 export const maxDuration = 60;
@@ -76,6 +77,8 @@ export async function POST(request: Request) {
   const { data: membership } = await supabase.from('establishment_members')
     .select('establishment_id').eq('establishment_id', establishmentId).eq('user_id', userId).maybeSingle();
   if (!membership) return errorResponse('Você não tem acesso a este estabelecimento.', 403);
+  const feature = await checkEstablishmentFeature(establishmentId, 'catalog');
+  if (!feature.allowed) return NextResponse.json({ error: 'Este recurso precisa de um plano ativo.', requiredPlan: feature.requiredPlan }, { status: 402 });
 
   const bytes = new Uint8Array(await file.arrayBuffer());
   const base64 = Buffer.from(bytes).toString('base64');

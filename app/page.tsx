@@ -1,36 +1,28 @@
 import Link from 'next/link';
 import { ArrowDown, ArrowRight, Check, ClipboardList, CookingPot, Gauge, Layers3, LayoutDashboard, MapPin, MessageCircle, Search, ShoppingBasket, Smartphone, Store, UtensilsCrossed } from 'lucide-react';
+import { getPublicPlanCatalog } from '@/lib/plans/public';
 
 const areas = [
   { title: 'Cardápio digital', icon: UtensilsCrossed, summary: 'Apresente seus produtos com uma vitrine profissional para cada estabelecimento.', features: ['Cadastre produtos, categorias, fotos e preços', 'Compartilhe uma página própria para cada unidade', 'Mantenha as informações organizadas por negócio'] },
-  { title: 'PDV e atendimento', icon: ShoppingBasket, summary: 'Tenha os recursos para organizar o atendimento no balcão, nas mesas e nos pedidos.', features: ['Vendas no PDV e formas de pagamento', 'Mesas, comandas e atendimento de garçons', 'Pedidos com adicionais e observações'] },
-  { title: 'Cozinha e delivery', icon: CookingPot, summary: 'Conduza os pedidos do atendimento ao preparo e à entrega com mais clareza.', features: ['Pedidos organizados para a cozinha', 'Acompanhamento das etapas de preparo', 'Fluxo para retirada e delivery'] },
-  { title: 'Gestão do negócio', icon: LayoutDashboard, summary: 'Centralize informações importantes para acompanhar a rotina e os resultados.', features: ['Estoque e fornecedores', 'Clientes e controle financeiro', 'Relatórios de vendas e desempenho'] },
-  { title: 'Equipamentos', icon: Gauge, summary: 'Planeje uma operação integrada aos equipamentos usados no seu estabelecimento.', features: ['Impressoras térmicas de 58 mm e 80 mm', 'Balanças e leitores de código de barras', 'Organização por setores de impressão'] },
-  { title: 'Várias unidades', icon: Layers3, summary: 'Administre mais de um estabelecimento usando uma única conta.', features: ['Acesse cada unidade pela mesma conta', 'Organize cardápios e configurações por local', 'Escolha o plano adequado para cada unidade'] },
+  { title: 'Pesagem e comandas', icon: Gauge, summary: 'Registre pratos por peso e acompanhe comandas no atendimento.', features: ['Leitura de balança compatível pelo navegador', 'Lançamento por código de barras', 'Consulta e encerramento de comandas'] },
+  { title: 'Próximas etapas', icon: ShoppingBasket, summary: 'A plataforma está sendo ampliada para apoiar mais rotinas do restaurante.', features: ['Pedidos, PDV, mesas e cozinha estão em desenvolvimento', 'Delivery, estoque e gestão financeira estão em desenvolvimento', 'Os recursos serão liberados conforme forem concluídos'] },
 ];
 
-const planNames = [
-  { name: 'Cardápio', price: 'R$ 69,90', unit: 'pagamento único', label: 'Cardápio, pesagem e comandas' },
-  { name: 'Operação', price: 'R$ 89,90', unit: 'por mês', label: 'Atendimento e pedidos' },
-  { name: 'Gestão', price: 'R$ 149,90', unit: 'por mês', label: 'Controle da rotina e resultados' },
-  { name: 'Rede', price: 'R$ 249,90', unit: 'por mês', label: 'Visão conjunta da operação' },
-];
-
-export default function Home() {
+export default async function Home() {
+  const planNames = await getPublicPlanCatalog();
   return <main className="marketing">
     <header className="marketing-header">
       <Link className="auth-brand" href="/"><span className="brand-mark">✳</span><span>Cardápio Digital Pro</span></Link>
       <nav><a href="#plataforma">Plataforma</a><a href="#como-funciona">Como funciona</a><Link href="/planos">Planos</Link><Link href="/entrar">Entrar</Link></nav>
-      <Link href="/cadastro" className="primary-button">Criar meu acesso <ArrowRight size={15}/></Link>
+      <Link href="/cadastro" className="primary-button">Criar meu cardápio <ArrowRight size={15}/></Link>
     </header>
 
     <section className="marketing-hero">
       <div className="marketing-copy">
         <span className="eyebrow"><span/> TECNOLOGIA PARA NEGÓCIOS DE ALIMENTAÇÃO</span>
-        <h1>Mais organização<br/><em>para o seu negócio.</em></h1>
-        <p>Cuide do cardápio, dos pedidos e da gestão do seu restaurante em um só lugar. Apresente seus produtos com uma página própria e organize cada estabelecimento pela mesma conta.</p>
-        <div className="marketing-actions"><Link className="primary-button" href="/cadastro">Criar meu acesso <ArrowRight size={16}/></Link><Link href="/planos" className="plain-link">Ver planos e valores</Link></div>
+        <h1>Seu cardápio digital no ar,<br/><em>pronto para compartilhar.</em></h1>
+        <p>Comece com um pagamento único de R$ 69,90. Quando quiser organizar pedidos e gestão, escolha um plano mensal.</p>
+        <div className="marketing-actions"><Link className="primary-button" href="/cadastro">Criar meu cardápio <ArrowRight size={16}/></Link><Link href="/planos" className="plain-link">Ver planos</Link></div>
         <div className="feature-points"><span><Check size={14}/> Uma página para cada estabelecimento</span><span><Check size={14}/> Um link pronto para compartilhar com seus clientes</span></div>
       </div>
       <div className="marketing-art">
@@ -68,7 +60,7 @@ export default function Home() {
     </section>
 
     <section className="home-plans" id="planos"><div className="home-plans-heading"><div><span className="eyebrow">PLANOS PARA CADA FASE DO NEGÓCIO</span><h2>Comece no tamanho certo.</h2><p>Comece pelo Cardápio. Quando precisar de mais recursos, escolha o plano que acompanha sua operação.</p></div><Link className="plain-link" href="/planos">Comparar planos <ArrowRight size={14}/></Link></div>
-      <div className="home-plan-grid">{planNames.map((plan,index)=><article key={plan.name} className={index===1?'home-plan-featured':''}><span>{plan.name}</span><strong>{plan.price}</strong><small>{plan.unit}</small><p>{plan.label}</p></article>)}</div>
+      <div className="home-plan-grid">{planNames.map((plan,index)=><article key={plan.plan_code} className={index===1?'home-plan-featured':''}><span>{plan.display_name}{index===1?' · Recomendado':''}</span><strong>{plan.price.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})}</strong><small>{plan.billing_period==='once'?'pagamento único':'por mês'} · {plan.unit_limit===1?'1 unidade':`até ${plan.unit_limit} unidades`}</small><p>{plan.plan_code==='cardapio'?'Produtos, categorias, fotos, preços, cardápio, pesagem e comandas':plan.plan_code==='operacao'?'Inclui Cardápio · pedidos, PDV, mesas, cozinha e delivery em desenvolvimento':plan.plan_code==='gestao'?'Inclui Operação · estoque, clientes, fornecedores, financeiro e relatórios em desenvolvimento':'Inclui Gestão · visão conjunta das unidades em desenvolvimento'}</p></article>)}</div>
     </section>
 
     <section className="marketing-cta"><div><small>ELEVO DIGITAL · CARDÁPIO DIGITAL PRO</small><h2>Deixe seu negócio pronto para ser encontrado.</h2><p>Crie sua conta, apresente seu cardápio e organize seus estabelecimentos em um só lugar.</p></div><Link href="/cadastro" className="button-light">Começar agora <ArrowRight size={16}/></Link></section>

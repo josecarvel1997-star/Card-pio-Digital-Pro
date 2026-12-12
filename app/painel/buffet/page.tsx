@@ -2,6 +2,8 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { ArrowLeft, Scale } from 'lucide-react';
 import { createClient } from '@/lib/supabase/server';
+import { checkEstablishmentFeature } from '@/lib/plans/access';
+import { PLAN_CATALOG } from '@/lib/plans';
 import { BuffetDesk } from '@/app/painel/buffet/buffet-desk';
 
 export const dynamic = 'force-dynamic';
@@ -21,6 +23,8 @@ export default async function BuffetPage({ searchParams }: { searchParams: Promi
     : memberships?.[0];
   const establishment = Array.isArray((selected as any)?.establishments) ? (selected as any).establishments[0] : (selected as any)?.establishments;
   if (!establishment) redirect('/painel');
+  const entitlement = await checkEstablishmentFeature(establishment.id, 'buffet');
+  if (!entitlement.allowed) return <main className="setup-card plan-locked"><span className="eyebrow">RECURSO DO PLANO {PLAN_CATALOG[entitlement.requiredPlan].name.toLocaleUpperCase('pt-BR')}</span><h1>Pesagem e comandas</h1><p>Este recurso precisa de um plano ativo. Seus produtos e comandas permanecem salvos.</p><Link className="primary-button" href={`/painel/assinatura?estabelecimento=${encodeURIComponent(establishment.id)}`}>Ver opções para ativar</Link><Link href={`/painel?estabelecimento=${encodeURIComponent(establishment.id)}`}>Voltar ao painel</Link></main>;
   const { data: weightedProducts, error: productsError } = await supabase.from('products')
     .select('id,name,price').eq('establishment_id', establishment.id).eq('is_weighted', true).eq('is_available', true).order('name');
   const { data: tabs, error: tabsError } = await supabase.from('service_tabs')

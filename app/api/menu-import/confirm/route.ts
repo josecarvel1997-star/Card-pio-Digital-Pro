@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { checkEstablishmentFeature } from '@/lib/plans/access';
 
 type ImportedItem = { name: unknown; category: unknown; description: unknown; price: unknown; selected: unknown; available: unknown };
 const fail = (error: string, status: number) => NextResponse.json({ error }, { status });
@@ -46,6 +47,8 @@ export async function POST(request: Request) {
   const { data: membership } = await supabase.from('establishment_members')
     .select('establishment_id').eq('establishment_id', establishmentId).eq('user_id', userId).maybeSingle();
   if (!membership) return fail('Você não tem acesso a este estabelecimento.', 403);
+  const feature = await checkEstablishmentFeature(establishmentId, 'catalog');
+  if (!feature.allowed) return NextResponse.json({ error: 'Este recurso precisa de um plano ativo.', requiredPlan: feature.requiredPlan }, { status: 402 });
 
   const categoryNames = [...new Map<string, string>(validProducts.filter((item) => Boolean(item.category))
     .map((item) => [item.category.toLocaleLowerCase('pt-BR'), item.category] as const)).values()];

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { checkEstablishmentFeature } from '@/lib/plans/access';
 
 export async function POST(request: Request) {
   const origin = request.headers.get('origin');
@@ -18,6 +19,8 @@ export async function POST(request: Request) {
   if (!userId) return NextResponse.json({ error: 'Sua sessão terminou.' }, { status: 401 });
   const { data: membership } = await supabase.from('establishment_members').select('establishment_id').eq('establishment_id', establishmentId).eq('user_id', userId).maybeSingle();
   if (!membership) return NextResponse.json({ error: 'Você não tem acesso a este estabelecimento.' }, { status: 403 });
+  const feature = await checkEstablishmentFeature(establishmentId, 'buffet');
+  if (!feature.allowed) return NextResponse.json({ error: 'Este recurso precisa de um plano ativo.', requiredPlan: feature.requiredPlan }, { status: 402 });
   const { error } = await supabase.rpc('close_service_tab', { p_establishment_id: establishmentId, p_tab_id: tabId });
   if (error) return NextResponse.json({ error: 'Não foi possível fechar a comanda.' }, { status: 500 });
   revalidatePath('/painel/buffet');

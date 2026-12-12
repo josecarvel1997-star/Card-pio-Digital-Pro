@@ -37,6 +37,7 @@ export async function POST(request: Request) {
   }
 
   const service = createServiceClient();
+  const { data: catalogPlan } = await service.from('plan_catalog').select('available_for_sale').eq('plan_code', plan.plan_code).maybeSingle();
   const { data: previous } = await service.from('billing_records')
     .select('provider_resource_id,provider_type,checkout_url,status,plan_code,billing_period,amount').eq('establishment_id', establishmentId).maybeSingle();
   if (previous?.status === 'authorized' || previous?.status === 'approved') {
@@ -47,6 +48,13 @@ export async function POST(request: Request) {
   }
   if (previous?.status === 'pending' && previous.checkout_url && previous.plan_code === plan.plan_code && previous.billing_period === plan.billing_period && Number(previous.amount) === Number(plan.price)) {
     return Response.json({ initPoint: previous.checkout_url });
+  }
+  const restartingExistingSubscription = previous?.provider_type === 'subscription'
+    && previous.plan_code === plan.plan_code && previous.billing_period === 'monthly'
+    && ['cancelled','paused','rejected'].includes(previous.status);
+  const planAvailable = catalogPlan?.available_for_sale ?? plan.plan_code === 'cardapio';
+  if (!planAvailable && !restartingExistingSubscription) {
+    return Response.json({ error: 'Este plano está em desenvolvimento e ainda não pode ser contratado. Seus planos atuais continuam ativos.' }, { status: 409 });
   }
 
   const establishment = Array.isArray(membership.establishments) ? membership.establishments[0] : membership.establishments;

@@ -3,6 +3,7 @@
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { revalidatePath } from 'next/cache';
+import { checkEstablishmentFeature } from '@/lib/plans/access';
 
 const slugify = (value: string) => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 const fail = (message: string): never => redirect(`/entrar?erro=${encodeURIComponent(message)}`);
@@ -118,6 +119,11 @@ export async function createEstablishment(formData: FormData) {
     error.message.includes('initial_plan_must_be_cardapio') ? 'A primeira unidade deve começar pelo plano Cardápio.' :
     error.message.includes('establishment_owner_required') ? 'Somente o proprietário da conta pode adicionar outra unidade.' :
     error.message.includes('network_plan_requires_multiple_units') ? 'O plano Rede é para contas com mais de uma unidade.' :
+    error.message.includes('account_unit_limit_reached') ? 'O limite de unidades deste plano foi atingido. Seus estabelecimentos atuais continuam ativos.' :
+    error.message.includes('account_plan_period_ended') ? 'A assinatura expirou. Renove o plano antes de adicionar uma unidade.' :
+    error.message.includes('account_plan_cancel_scheduled') ? 'A assinatura tem cancelamento agendado. Não é possível adicionar unidades nesse período.' :
+    error.message.includes('plan_not_available') ? 'Este plano está em desenvolvimento e ainda não pode ser contratado.' :
+    error.message.includes('account_plan_required') ? 'Esta unidade está incluída no plano Rede ativo da conta.' :
     'Não foi possível cadastrar a unidade. Confira os dados e se a migração de planos está aplicada no Supabase.');
   const establishmentId = typeof createdId === 'string' ? createdId : Array.isArray(createdId) ? createdId[0]?.id : createdId?.id;
   if (establishmentId) {
@@ -141,6 +147,10 @@ export async function createEstablishment(formData: FormData) {
     if (profileError) failAt(destination, 'O estabelecimento foi criado, mas não foi possível salvar o perfil. Recarregue e edite os dados em Configurar.');
   }
   revalidatePath('/painel');
+  const { data: createdPlan } = establishmentId
+    ? await supabase.from('establishment_plans').select('status').eq('establishment_id', establishmentId).maybeSingle()
+    : { data: null };
+  if (establishmentId && createdPlan?.status === 'active') redirect(`/painel?estabelecimento=${encodeURIComponent(establishmentId)}`);
   redirect(establishmentId ? `/painel/assinatura?estabelecimento=${encodeURIComponent(establishmentId)}` : '/painel');
 }
 
@@ -168,6 +178,8 @@ export async function addProduct(formData: FormData) {
 
   const { data: membership } = await supabase.from('establishment_members').select('establishment_id').eq('establishment_id', establishmentId).eq('user_id', claims.sub).maybeSingle();
   if (!membership) productFail('Você não tem acesso a este estabelecimento.');
+  const permission = await checkEstablishmentFeature(establishmentId, 'catalog');
+  if (!permission.allowed) productFail(`Este recurso exige o plano ${permission.requiredPlan}. Consulte as opções para reativar o acesso.`);
 
   let categoryId: string | null = null;
   if (categoryName) {
@@ -211,6 +223,8 @@ export async function deleteProduct(formData: FormData) {
   if (!/^[\da-f-]{36}$/i.test(establishmentId) || !/^[\da-f-]{36}$/i.test(productId)) productFail('Produto inválido.');
   const { data: product } = await supabase.from('products').select('id,image_path').eq('id', productId).eq('establishment_id', establishmentId).maybeSingle();
   if (!product) productFail('Produto não encontrado ou sem permissão.');
+  const permission = await checkEstablishmentFeature(establishmentId, 'catalog');
+  if (!permission.allowed) productFail(`Este recurso exige o plano ${permission.requiredPlan}. Consulte as opções para reativar o acesso.`);
   const { error } = await supabase.from('products').delete().eq('id', productId).eq('establishment_id', establishmentId);
   if (error) productFail('Não foi possível excluir o produto.');
   if (product!.image_path) await supabase.storage.from('product-images').remove([product!.image_path]);
@@ -273,6 +287,8 @@ export async function updateProduct(formData: FormData) {
   if (!/^[\da-f-]{36}$/i.test(establishmentId) || !/^[\da-f-]{36}$/i.test(productId) || name.length < 1 || name.length > 120 || !Number.isFinite(price) || price <= 0 || price > 99999999) productFail('Confira os dados e o preço do produto.');
   const { data: old } = await supabase.from('products').select('id,image_path').eq('id', productId).eq('establishment_id', establishmentId).maybeSingle();
   if (!old) productFail('Produto não encontrado ou sem permissão.');
+  const permission = await checkEstablishmentFeature(establishmentId, 'catalog');
+  if (!permission.allowed) productFail(`Este recurso exige o plano ${permission.requiredPlan}. Consulte as opções para reativar o acesso.`);
   const photo = formData.get('image');
   let newPath = old!.image_path;
   let uploadedPath: string | null = null;

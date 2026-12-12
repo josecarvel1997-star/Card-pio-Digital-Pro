@@ -6,6 +6,8 @@ import { ShareMenu } from '@/app/components/share-menu';
 import { addProduct, signOut } from '@/app/actions';
 import { DeleteProductForm } from '@/app/painel/delete-product-button';
 import { EstablishmentForm } from '@/app/painel/establishment-form';
+import { checkEstablishmentFeature } from '@/lib/plans/access';
+import { PLAN_CATALOG } from '@/lib/plans';
 
 export const dynamic = 'force-dynamic';
 const money = (value: number | string) => Number(value).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
@@ -41,6 +43,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
   const { data: currentPlan } = await supabase.from('establishment_plans')
     .select('plan_code,status,billing_period,price').eq('establishment_id', establishment.id).maybeSingle();
+  const catalogPermission = await checkEstablishmentFeature(establishment.id, 'catalog');
 
   const { data: products } = await supabase.from('products')
     .select('id,name,description,price,image_path,is_available,is_weighted,categories(name)')
@@ -79,7 +82,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <section className="dashboard-content dashboard-modern-content">
       <div className="dashboard-welcome">
         <div><span className="eyebrow"><span/> PAINEL DO ESTABELECIMENTO</span><h1>Olá, {establishment.name}</h1><p>Acompanhe seu cardápio e mantenha as informações do negócio em dia.</p></div>
-        <div className="dashboard-welcome-actions">{currentPlan?.status === 'pending' && <Link className="dashboard-add-product" href={`/painel/assinatura?estabelecimento=${establishment.id}`}><Plus size={16}/> Concluir pagamento</Link>}<Link className="dashboard-buffet-link" href={`/painel/buffet?estabelecimento=${establishment.id}`}><Scale size={16}/> Pesagem e comandas</Link><ShareMenu slug={establishment.slug} establishmentName={establishment.name} className="dashboard-share-menu"/><Link className="dashboard-add-product" href="#novo-produto"><Plus size={16}/> Cadastrar produto</Link></div>
+        <div className="dashboard-welcome-actions">{currentPlan?.status === 'pending' && <Link className="dashboard-add-product" href={`/painel/assinatura?estabelecimento=${establishment.id}`}><Plus size={16}/> Concluir pagamento</Link>}<Link className="dashboard-buffet-link" href={`/painel/buffet?estabelecimento=${establishment.id}`}><Scale size={16}/> Pesagem e comandas</Link>{catalogPermission.allowed ? <ShareMenu slug={establishment.slug} establishmentName={establishment.name} className="dashboard-share-menu"/> : <Link className="dashboard-share-menu" href={`/painel/assinatura?estabelecimento=${establishment.id}`}>Ativar Cardápio</Link>}{catalogPermission.allowed && <Link className="dashboard-add-product" href="#novo-produto"><Plus size={16}/> Cadastrar produto</Link>}</div>
       </div>
 
       <div className="dashboard-store-heading"><div><h2>Seus estabelecimentos</h2><p>Alterne entre os perfis da sua conta.</p></div><Link href="/painel/novo-estabelecimento"><Plus size={15}/> Adicionar outro</Link></div>
@@ -98,7 +101,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       <div className="dashboard-columns dashboard-modern-columns">
         <section className="panel settings-panel dashboard-create-product" id="novo-produto">
           <div className="dashboard-panel-heading"><span className="eyebrow">SEU CARDÁPIO</span><h2>Cadastro de produtos</h2><p>Cadastre um item ou importe seu cardápio para revisar tudo em conjunto.</p></div>
-          <nav className="product-entry-modes" aria-label="Escolha como adicionar produtos">
+          {!catalogPermission.allowed ? <div className="dashboard-plan-lock" role="status"><span>O cadastro de produtos requer o plano {PLAN_CATALOG[catalogPermission.requiredPlan].name}.</span><Link href={`/painel/assinatura?estabelecimento=${establishment.id}`}>Ver opção para ativar</Link></div> : <><nav className="product-entry-modes" aria-label="Escolha como adicionar produtos">
             <a className="selected" href="#cadastro-manual"><Plus size={15}/><span><strong>Cadastro manual</strong><small>Adicionar um produto</small></span></a>
             <Link href={`/painel/importar?estabelecimento=${establishment.id}`}><Sparkles size={16}/><span><strong>Importar com IA</strong><small>Enviar foto, PDF ou planilha</small></span><ArrowUpRight size={14}/></Link>
           </nav>
@@ -111,13 +114,13 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             <label className="product-photo-field">Foto do produto (opcional)<input className="file-input" type="file" name="image" accept="image/jpeg,image/png,image/webp"/><small>JPG, PNG ou WebP · até 5 MB.</small></label>
             <label className="availability"><input type="checkbox" name="is_available" defaultChecked/> Mostrar no cardápio</label>
             <button className="primary-button"><Plus size={15}/> Salvar produto</button>
-          </form>
+          </form></>}
         </section>
 
         <section className="panel catalog-panel dashboard-products-panel">
           <div className="dashboard-panel-heading"><span className="eyebrow">ITENS PUBLICADOS</span><div className="dashboard-products-title"><h2>Produtos do cardápio</h2><span>{productRows.length}</span></div><p>Os produtos disponíveis aparecem na sua página pública.</p></div>
-          {!productRows.length ? <div className="empty-catalog dashboard-empty"><div><ImagePlus size={22}/></div><h3>Seu cardápio começa aqui</h3><p>Cadastre seu primeiro produto e organize suas opções para os clientes.</p><Link href="#novo-produto"><Plus size={14}/> Cadastrar primeiro produto</Link></div> : <div className="product-list dashboard-product-list">{productRows.map((product: any) => { const category = Array.isArray(product.categories) ? product.categories[0]?.name : product.categories?.name; const image = product.image_path ? urls.get(product.image_path) : null; return <article className="catalog-item" key={product.id}><div className="product-thumb">{image ? <img src={image} alt=""/> : <ImagePlus size={17}/>}</div><div className="catalog-info"><strong>{product.name}</strong><span>{category || 'Sem categoria'} · {product.is_weighted ? 'Por peso' : 'Preço fixo'} · {product.is_available ? 'Disponível' : 'Oculto'}</span>{product.description && <small>{product.description}</small>}</div><strong className="catalog-price">{money(product.price)}{product.is_weighted ? ' / kg' : ''}</strong><Link className="outline-button compact" href={`/painel/produtos/${product.id}?estabelecimento=${establishment.id}`}>Editar</Link><DeleteProductForm establishmentId={establishment.id} productId={product.id} name={product.name}/></article>; })}</div>}
-          <Link className="dashboard-view-menu" href={`/menu/${establishment.slug}`} target="_blank">Abrir página pública <ArrowUpRight size={15}/></Link>
+          {!productRows.length ? <div className="empty-catalog dashboard-empty"><div><ImagePlus size={22}/></div><h3>Seu cardápio começa aqui</h3><p>Cadastre seu primeiro produto e organize suas opções para os clientes.</p>{catalogPermission.allowed && <Link href="#novo-produto"><Plus size={14}/> Cadastrar primeiro produto</Link>}</div> : <div className="product-list dashboard-product-list">{productRows.map((product: any) => { const category = Array.isArray(product.categories) ? product.categories[0]?.name : product.categories?.name; const image = product.image_path ? urls.get(product.image_path) : null; return <article className="catalog-item" key={product.id}><div className="product-thumb">{image ? <img src={image} alt=""/> : <ImagePlus size={17}/>}</div><div className="catalog-info"><strong>{product.name}</strong><span>{category || 'Sem categoria'} · {product.is_weighted ? 'Por peso' : 'Preço fixo'} · {product.is_available ? 'Disponível' : 'Oculto'}</span>{product.description && <small>{product.description}</small>}</div><strong className="catalog-price">{money(product.price)}{product.is_weighted ? ' / kg' : ''}</strong>{catalogPermission.allowed && <><Link className="outline-button compact" href={`/painel/produtos/${product.id}?estabelecimento=${establishment.id}`}>Editar</Link><DeleteProductForm establishmentId={establishment.id} productId={product.id} name={product.name}/></>}</article>; })}</div>}
+          {catalogPermission.allowed && <Link className="dashboard-view-menu" href={`/menu/${establishment.slug}`} target="_blank">Abrir página pública <ArrowUpRight size={15}/></Link>}
         </section>
       </div>
     </section>

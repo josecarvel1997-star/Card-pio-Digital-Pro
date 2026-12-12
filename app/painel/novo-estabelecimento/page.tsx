@@ -2,6 +2,7 @@ import Link from 'next/link';
 import { redirect } from 'next/navigation';
 import { createClient } from '@/lib/supabase/server';
 import { EstablishmentForm } from '@/app/painel/establishment-form';
+import { getPublicPlanCatalog } from '@/lib/plans/public';
 
 export default async function NewEstablishmentPage({ searchParams }: { searchParams: Promise<{ erro?: string }> }) {
   const query = await searchParams;
@@ -19,5 +20,9 @@ export default async function NewEstablishmentPage({ searchParams }: { searchPar
     .select('plan_code,status,price,billing_period')
     .in('establishment_id', memberships.map((membership: any) => membership.establishment_id));
   const existingUnits = memberships?.length ?? 0;
-  return <main className="auth-page"><header className="dashboard-top"><Link className="auth-brand" href="/painel">← Voltar ao painel</Link></header><section className="setup-card first-store"><span className="eyebrow">NOVA UNIDADE · UNIDADE {existingUnits + 1}</span><h1>Adicione outro estabelecimento</h1><p>Uma conta administra várias unidades. Cada estabelecimento tem cardápio e plano próprios; a escolha desta tela não altera os planos atuais.</p><EstablishmentForm error={query.erro} existingUnits={existingUnits} currentPlans={currentPlans || undefined}/></section></main>;
+  const { data: accountPlan } = await supabase.from('account_plan_entitlements')
+    .select('plan_code,status,billing_period,current_period_end,cancel_at_period_end,grandfathered,unit_limit')
+    .eq('owner_id', data.claims.sub).maybeSingle();
+  const plans = await getPublicPlanCatalog();
+  return <main className="auth-page"><header className="dashboard-top"><Link className="auth-brand" href="/painel">← Voltar ao painel</Link></header><section className="setup-card first-store"><span className="eyebrow">NOVA UNIDADE · UNIDADE {existingUnits + 1}</span><h1>Adicione outro estabelecimento</h1><p>Uma conta Cardápio inclui uma unidade. Uma conta Rede inclui até três. Os limites são validados pelo banco e os contratos atuais continuam preservados.</p><EstablishmentForm error={query.erro} existingUnits={existingUnits} currentPlans={currentPlans || undefined} accountPlan={accountPlan ?? undefined} plans={plans}/></section></main>;
 }

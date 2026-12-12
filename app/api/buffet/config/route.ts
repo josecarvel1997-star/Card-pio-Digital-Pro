@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/server';
+import { checkEstablishmentFeature } from '@/lib/plans/access';
 
 export async function PATCH(request: Request) {
   const origin = request.headers.get('origin');
@@ -19,6 +20,8 @@ export async function PATCH(request: Request) {
   const { data: membership } = await supabase.from('establishment_members').select('establishment_id')
     .eq('establishment_id', id).eq('user_id', userId).maybeSingle();
   if (!membership) return NextResponse.json({ error: 'Você não tem acesso a este estabelecimento.' }, { status: 403 });
+  const feature = await checkEstablishmentFeature(id, 'buffet');
+  if (!feature.allowed) return NextResponse.json({ error: 'Este recurso precisa de um plano ativo.', requiredPlan: feature.requiredPlan }, { status: 402 });
   if (productId) {
     const { data: product } = await supabase.from('products').select('id').eq('id', productId).eq('establishment_id', id).eq('is_weighted', true).maybeSingle();
     if (!product) return NextResponse.json({ error: 'Esse produto não está marcado como vendido por peso neste estabelecimento.' }, { status: 404 });

@@ -1,6 +1,7 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { createClient } from '@/lib/supabase/server';
+import { checkEstablishmentFeature } from '@/lib/plans/access';
 
 const json = (error: string, status: number) => NextResponse.json({ error }, { status });
 function allowedOrigin(request: Request) {
@@ -30,6 +31,8 @@ export async function POST(request: Request) {
   const { data: membership } = await supabase.from('establishment_members').select('establishment_id')
     .eq('establishment_id', establishmentId).eq('user_id', userId).maybeSingle();
   if (!membership) return json('Você não tem acesso a este estabelecimento.', 403);
+  const feature = await checkEstablishmentFeature(establishmentId, 'buffet');
+  if (!feature.allowed) return NextResponse.json({ error: 'Este recurso precisa de um plano ativo.', requiredPlan: feature.requiredPlan }, { status: 402 });
   const { data: product } = productId ? await supabase.from('products').select('id,name,price,is_weighted,is_available')
     .eq('id', productId).eq('establishment_id', establishmentId).maybeSingle() : { data: null };
   if (productId && (!product || !product.is_weighted || !product.is_available)) return json('Escolha um produto por peso disponível neste estabelecimento.', 400);
