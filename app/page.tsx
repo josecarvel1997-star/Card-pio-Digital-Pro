@@ -11,7 +11,7 @@ const areas = [
 ];
 
 const planNames = [
-  { name: 'Cardápio', price: 'R$ 69,90', unit: 'pagamento único', label: 'Comece com sua vitrine digital' },
+  { name: 'Cardápio', price: 'R$ 69,90', unit: 'pagamento único', label: 'Cardápio, pesagem e comandas' },
   { name: 'Operação', price: 'R$ 89,90', unit: 'por mês', label: 'Atendimento e pedidos' },
   { name: 'Gestão', price: 'R$ 149,90', unit: 'por mês', label: 'Controle da rotina e resultados' },
   { name: 'Rede', price: 'R$ 249,90', unit: 'por mês', label: 'Visão conjunta da operação' },

@@ -7,7 +7,7 @@ const plans = [
     price: 'R$ 69,90',
     suffix: 'pagamento único',
     description: 'Sua vitrine digital sempre atualizada, simples de administrar e fácil de compartilhar.',
-    items: ['Produtos, categorias e fotos', 'Descrições e preços', 'Seu cardápio pronto para compartilhar', 'Implantação assistida para começar'],
+    items: ['Produtos, categorias e fotos', 'Descrições e preços', 'Seu cardápio pronto para compartilhar', 'Pesagem e comandas para atendimento com balança e leitor', 'Implantação assistida para começar'],
     note: 'Acesso inicial do Cardápio Digital Pro, sem mensalidade.',
     featured: false,
   },

@@ -39,6 +39,9 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   const establishment: any = getEstablishment(selected);
   if (!establishment) return <main className="setup-card"><h1>Estabelecimento indisponível</h1><p>Selecione um negócio ao qual sua conta tenha acesso.</p></main>;
 
+  const { data: currentPlan } = await supabase.from('establishment_plans')
+    .select('plan_code,status,billing_period,price').eq('establishment_id', establishment.id).maybeSingle();
+
   const { data: products } = await supabase.from('products')
     .select('id,name,description,price,image_path,is_available,is_weighted,categories(name)')
     .eq('establishment_id', establishment.id).order('created_at', { ascending: false });
@@ -76,7 +79,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <section className="dashboard-content dashboard-modern-content">
       <div className="dashboard-welcome">
         <div><span className="eyebrow"><span/> PAINEL DO ESTABELECIMENTO</span><h1>Olá, {establishment.name}</h1><p>Acompanhe seu cardápio e mantenha as informações do negócio em dia.</p></div>
-        <div className="dashboard-welcome-actions"><Link className="dashboard-buffet-link" href={`/painel/buffet?estabelecimento=${establishment.id}`}><Scale size={16}/> Pesagem e comandas</Link><ShareMenu slug={establishment.slug} establishmentName={establishment.name} className="dashboard-share-menu"/><Link className="dashboard-add-product" href="#novo-produto"><Plus size={16}/> Cadastrar produto</Link></div>
+        <div className="dashboard-welcome-actions">{currentPlan?.status === 'pending' && <Link className="dashboard-add-product" href={`/painel/assinatura?estabelecimento=${establishment.id}`}><Plus size={16}/> Concluir pagamento</Link>}<Link className="dashboard-buffet-link" href={`/painel/buffet?estabelecimento=${establishment.id}`}><Scale size={16}/> Pesagem e comandas</Link><ShareMenu slug={establishment.slug} establishmentName={establishment.name} className="dashboard-share-menu"/><Link className="dashboard-add-product" href="#novo-produto"><Plus size={16}/> Cadastrar produto</Link></div>
       </div>
 
       <div className="dashboard-store-heading"><div><h2>Seus estabelecimentos</h2><p>Alterne entre os perfis da sua conta.</p></div><Link href="/painel/novo-estabelecimento"><Plus size={15}/> Adicionar outro</Link></div>

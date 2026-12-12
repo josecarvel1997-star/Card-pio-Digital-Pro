@@ -141,7 +141,7 @@ export async function createEstablishment(formData: FormData) {
     if (profileError) failAt(destination, 'O estabelecimento foi criado, mas não foi possível salvar o perfil. Recarregue e edite os dados em Configurar.');
   }
   revalidatePath('/painel');
-  redirect(establishmentId ? `/painel?estabelecimento=${encodeURIComponent(establishmentId)}` : '/painel');
+  redirect(establishmentId ? `/painel/assinatura?estabelecimento=${encodeURIComponent(establishmentId)}` : '/painel');
 }
 
 function detectImage(bytes: Uint8Array): 'jpg' | 'png' | 'webp' | null {
