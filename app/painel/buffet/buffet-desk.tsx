@@ -7,16 +7,27 @@ import { Barcode, Check, CircleAlert, CircleCheck, CircleDollarSign, CircleHelp,
 type Entry = { id: string; weight_grams: number; price_per_kg?: number; amount: number; created_at: string; product_name?: string };
 type Tab = { id: string; barcode: string; customer_label: string; total: number; created_at: string; service_tab_entries?: Entry[] };
 type WeightedProduct = { id: string; name: string; price: number | string };
-type SerialPort = { open: (options: { baudRate: number; dataBits: number; stopBits: number; parity: string }) => Promise<void>; readable: ReadableStream<Uint8Array> | null; close: () => Promise<void> };
+type SerialPort = { open: (options: { baudRate: number; dataBits: number; stopBits: number; parity: string }) => Promise<void>; readable: ReadableStream<Uint8Array> | null; writable: WritableStream<Uint8Array> | null; close: () => Promise<void> };
 type SerialNavigator = Navigator & { serial?: { requestPort: () => Promise<SerialPort> } };
 
 function readWeightKg(text: string) {
-  const clean = text.replace(/[\u0000-\u001f\u007f]/g, ' ').trim();
-  const match = clean.match(/(?:^|[^\d])(\d{1,3}[.,]\d{1,3}|\d{4,6})(?:\s*(?:kg|KG))?(?=$|[^\d])/i);
-  if (!match) return null;
-  const token = match[1];
+  const clean = text.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
+  const matches = [...clean.matchAll(/(?:^|[^\d])(\d{1,3}[.,]\d{1,3}|\d{4,6})(?:\s*(?:kg|KG))?(?=$|[^\d])/gi)];
+  const token = matches.at(-1)?.[1];
+  if (!token) return null;
   const value = /^\d+$/.test(token) ? Number(token) / 1000 : Number(token.replace(',', '.'));
   return Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
+}
+
+function displaySerialBytes(bytes: Uint8Array) {
+  return Array.from(bytes, (byte) => {
+    if (byte === 0x0d) return '␍';
+    if (byte === 0x0a) return '␊';
+    if (byte === 0x02) return '␂';
+    if (byte === 0x03) return '␃';
+    if (byte >= 0x20 && byte <= 0x7e) return String.fromCharCode(byte);
+    return `·${byte.toString(16).padStart(2, '0')}`;
+  }).join('').slice(-160);
 }
 
 export function BuffetDesk({ establishmentId, establishmentName, initialPrice, weightedProducts, initialTabs, loadError }: { establishmentId: string; establishmentName: string; initialPrice: number | null; weightedProducts: WeightedProduct[]; initialTabs: Tab[]; loadError?: string }) {
@@ -36,6 +47,7 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
   const [error, setError] = useState(loadError ?? '');
   const [success, setSuccess] = useState('');
   const [serialState, setSerialState] = useState<'unsupported' | 'disconnected' | 'connected'>('disconnected');
+  const [hasScaleReading, setHasScaleReading] = useState(false);
   const [baudRate, setBaudRate] = useState<9600 | 4800 | 2400>(9600);
   const [lastRawData, setLastRawData] = useState('');
   const barcodeRef = useRef<HTMLInputElement>(null);
@@ -43,6 +55,8 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
   const weightRef = useRef<HTMLInputElement>(null);
   const portRef = useRef<SerialPort | null>(null);
   const readerRef = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null);
+  const writerRef = useRef<WritableStreamDefaultWriter<Uint8Array> | null>(null);
+  const pollTimerRef = useRef<number | null>(null);
   const scaleRepeatLockRef = useRef<{ weightGrams: number; locked: boolean }>({ weightGrams: 0, locked: false });
   const weightSourceRef = useRef<'scale' | 'manual'>('manual');
   const priceNumber = Number(price.replace(',', '.'));
@@ -52,7 +66,7 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
   const estimate = Number.isFinite(activePriceNumber) && Number.isFinite(kg) ? kg * activePriceNumber : 0;
 
   useEffect(() => { if (!(navigator as SerialNavigator).serial) setSerialState('unsupported'); }, []);
-  useEffect(() => () => { void readerRef.current?.cancel().catch(() => {}); void portRef.current?.close().catch(() => {}); }, []);
+  useEffect(() => () => { if (pollTimerRef.current !== null) window.clearInterval(pollTimerRef.current); void readerRef.current?.cancel().catch(() => {}); writerRef.current?.releaseLock(); void portRef.current?.close().catch(() => {}); }, []);
 
   const savePrice = async () => {
     setError(''); setSuccess('');
@@ -75,50 +89,82 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
     try {
       const port = await serial.requestPort();
       await port.open({ baudRate, dataBits: 8, stopBits: 1, parity: 'none' });
-      if (!port.readable) throw new Error('Não recebemos dados da balança. Confira a conexão e tente novamente.');
-      portRef.current = port; setSerialState('connected');
-      setSuccess('Balança conectada. Confira se o peso na tela corresponde ao visor antes de iniciar.');
+      if (!port.readable || !port.writable) throw new Error('Esta conexão não permite ler e consultar a balança. Confira o cabo ou adaptador e tente novamente.');
+      portRef.current = port; setHasScaleReading(false); setSerialState('connected');
+      setSuccess('Conexão aberta. Aguardando leitura da balança…');
       const reader = port.readable.getReader(); readerRef.current = reader;
-      const decoder = new TextDecoder(); let buffer = '';
+      const writer = port.writable.getWriter(); writerRef.current = writer;
+      let bytes: number[] = [];
+      const requestStableWeight = () => { void writer.write(new Uint8Array([0x05])).catch(() => {}); };
+      requestStableWeight();
+      pollTimerRef.current = window.setInterval(requestStableWeight, 250);
       while (true) {
         const { value, done } = await reader.read(); if (done) break;
         if (!value) continue;
-        const chunk = decoder.decode(value, { stream: true });
-        setLastRawData(chunk.replace(/[\u0000-\u001f\u007f]/g, (char) => char === '\r' ? '␍' : char === '\n' ? '␊' : char === '\u0002' ? '␂' : char === '\u0003' ? '␃' : '·').slice(-120));
-        buffer += chunk;
-        const frames = buffer.split(/[\u0003\r\n]/);
-        buffer = frames.pop() ?? '';
-        for (const frame of frames) {
-          const start = frame.lastIndexOf('\u0002');
-          const payload = start >= 0 ? frame.slice(start + 1) : frame;
-          const candidate = readWeightKg(payload);
-          if (candidate !== null) {
-            weightSourceRef.current = 'scale';
-            const grams = Math.round(candidate * 1000);
-            if (grams === 0) {
-              scaleRepeatLockRef.current = { weightGrams: 0, locked: false };
-              setWeight('');
-            } else {
-              if (scaleRepeatLockRef.current.weightGrams !== grams) scaleRepeatLockRef.current.locked = false;
-              scaleRepeatLockRef.current.weightGrams = grams;
-              setWeight(candidate.toFixed(3).replace('.', ','));
+        setLastRawData(displaySerialBytes(value));
+        bytes.push(...value);
+        while (bytes.length) {
+          const start = bytes.indexOf(0x02);
+          if (start < 0) {
+            // Also accept scales configured to send a plain ASCII line without STX/ETX.
+            const end = bytes.findIndex((byte) => byte === 0x0d || byte === 0x0a);
+            if (end >= 0) {
+              const plain = new TextDecoder().decode(new Uint8Array(bytes.splice(0, end + 1).filter((byte) => byte >= 0x20 && byte <= 0x7e)));
+              const candidate = readWeightKg(plain);
+              if (candidate !== null) applyScaleWeight(candidate);
+              continue;
             }
+            if (bytes.length > 128) bytes = bytes.slice(-64);
+            break;
           }
+          if (start > 0) bytes.splice(0, start);
+          const end = bytes.indexOf(0x03, 1);
+          if (end < 0 || bytes.length <= end + 1) break;
+          const frame = bytes.splice(0, end + 2);
+          const payloadBytes = frame.slice(1, -2);
+          const checksum = frame.slice(0, -1).reduce((result, byte) => result ^ byte, 0);
+          const receivedChecksum = frame.at(-1);
+          if (receivedChecksum !== checksum) {
+            setError('A balança enviou uma leitura incompleta. Confira a conexão serial e tente novamente.');
+            continue;
+          }
+          const payload = new TextDecoder().decode(new Uint8Array(payloadBytes));
+          const candidate = readWeightKg(payload);
+          if (candidate !== null) applyScaleWeight(candidate);
         }
-        if (buffer.length > 512) buffer = buffer.slice(-256);
       }
     } catch (err) {
       if (err instanceof Error && err.name === 'NotFoundError') setError('Nenhum dispositivo apareceu para conectar. Confira se a balança ou o adaptador USB está conectado e reconhecido pelo computador; depois tente novamente.');
       else if (err instanceof Error && err.name !== 'NotReadableError') setError('Não foi possível conectar à balança. Confira se o cabo ou adaptador está conectado, se outro programa não está usando a porta e tente novamente.');
       else if (err instanceof Error) setError('A porta da balança está ocupada. Feche outros programas que possam estar usando a conexão e tente novamente.');
+      if (pollTimerRef.current !== null) { window.clearInterval(pollTimerRef.current); pollTimerRef.current = null; }
+      await readerRef.current?.cancel().catch(() => {}); readerRef.current = null;
+      writerRef.current?.releaseLock(); writerRef.current = null;
       if (portRef.current) await portRef.current.close().catch(() => {});
       portRef.current = null; readerRef.current = null; setSerialState('disconnected');
     }
   };
 
+  const applyScaleWeight = (candidate: number) => {
+    setHasScaleReading(true);
+    weightSourceRef.current = 'scale';
+    setSuccess('Leitura recebida da balança. Confira o peso no visor antes de registrar.');
+    const grams = Math.round(candidate * 1000);
+    if (grams === 0) {
+      scaleRepeatLockRef.current = { weightGrams: 0, locked: false };
+      setWeight('');
+    } else {
+      if (scaleRepeatLockRef.current.weightGrams !== grams) scaleRepeatLockRef.current.locked = false;
+      scaleRepeatLockRef.current.weightGrams = grams;
+      setWeight(candidate.toFixed(3).replace('.', ','));
+    }
+  };
+
   const disconnectScale = async () => {
+    if (pollTimerRef.current !== null) { window.clearInterval(pollTimerRef.current); pollTimerRef.current = null; }
     await readerRef.current?.cancel().catch(() => {}); readerRef.current = null;
-    await portRef.current?.close().catch(() => {}); portRef.current = null; setSerialState('disconnected');
+    writerRef.current?.releaseLock(); writerRef.current = null;
+    await portRef.current?.close().catch(() => {}); portRef.current = null; setHasScaleReading(false); setSerialState('disconnected');
   };
 
   const submitWeighing = useCallback(async (event: React.FormEvent<HTMLFormElement>) => {
@@ -182,7 +228,7 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
           <button className="buffet-secondary" onClick={savePrice} disabled={saving}>{saving ? <LoaderCircle className="ai-spinner" size={15}/> : <Check size={15}/>} Salvar preço</button>
         </section>
 
-        <section className="buffet-card buffet-scale-card"><div className="buffet-card-title"><span><Scale size={18}/></span><div><h2>Balança</h2><p>{serialState === 'connected' ? 'Conectada. Confira o peso antes de registrar.' : serialState === 'unsupported' ? 'Para conectar, abra esta tela no Chrome ou Edge em um computador.' : 'Conecte a balança para preencher o peso automaticamente.'}</p></div></div>
+        <section className="buffet-card buffet-scale-card"><div className="buffet-card-title"><span><Scale size={18}/></span><div><h2>Balança</h2><p>{serialState === 'connected' ? hasScaleReading ? 'Leitura recebida. Confira se o peso corresponde ao visor.' : 'Conexão aberta. Aguardando leitura da balança…' : serialState === 'unsupported' ? 'Para conectar, abra esta tela no Chrome ou Edge em um computador.' : 'Conecte a balança para preencher o peso automaticamente.'}</p></div></div>
           <div className={`buffet-scale-readout ${weight ? 'has-weight' : ''}`}><small>PESO DO PRATO</small><strong>{weight || '0,000'} <span>kg</span></strong><label htmlFor="buffet-weight">Você também pode digitar o peso em kg</label><input ref={weightRef} id="buffet-weight" inputMode="decimal" placeholder="0,000" value={weight} onChange={(e) => { weightSourceRef.current = 'manual'; setWeight(e.target.value); }}/></div>
           <div className="buffet-scale-actions">{serialState === 'connected' ? <button className="buffet-secondary" onClick={disconnectScale}><Plug size={15}/> Desconectar balança</button> : <button className="buffet-connect" onClick={connectScale}><Plug size={15}/> Conectar balança</button>}</div>
           <details className="buffet-help"><summary><CircleHelp size={15}/> Configurações de conexão / Ajuda</summary><p>Conecte a balança ao computador com o cabo fornecido pelo fabricante. Se a conexão não funcionar, confira o cabo e tente outra velocidade de leitura. Antes de atender, compare o peso mostrado aqui com o visor da balança.</p><div className="buffet-connection-settings"><label htmlFor="buffet-baud-rate">Velocidade de leitura</label><select id="buffet-baud-rate" value={baudRate} onChange={(event) => setBaudRate(Number(event.target.value) as 9600 | 4800 | 2400)} disabled={serialState === 'connected'}><option value={9600}>9600 bps (padrão)</option><option value={4800}>4800 bps</option><option value={2400}>2400 bps</option></select><span>Último sinal recebido da balança</span><code className="buffet-raw-data">{lastRawData || 'Ainda não recebemos dados da balança.'}</code></div></details>
