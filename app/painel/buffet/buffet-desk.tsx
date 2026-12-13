@@ -47,6 +47,7 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
   const [error, setError] = useState(loadError ?? '');
   const [success, setSuccess] = useState('');
   const [serialState, setSerialState] = useState<'unsupported' | 'disconnected' | 'connected'>('disconnected');
+  const [hasSerialData, setHasSerialData] = useState(false);
   const [hasScaleReading, setHasScaleReading] = useState(false);
   const [baudRate, setBaudRate] = useState<9600 | 4800 | 2400>(9600);
   const [lastRawData, setLastRawData] = useState('');
@@ -57,6 +58,7 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
   const readerRef = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null);
   const writerRef = useRef<WritableStreamDefaultWriter<Uint8Array> | null>(null);
   const pollTimerRef = useRef<number | null>(null);
+  const noResponseTimerRef = useRef<number | null>(null);
   const scaleRepeatLockRef = useRef<{ weightGrams: number; locked: boolean }>({ weightGrams: 0, locked: false });
   const weightSourceRef = useRef<'scale' | 'manual'>('manual');
   const priceNumber = Number(price.replace(',', '.'));
@@ -66,7 +68,7 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
   const estimate = Number.isFinite(activePriceNumber) && Number.isFinite(kg) ? kg * activePriceNumber : 0;
 
   useEffect(() => { if (!(navigator as SerialNavigator).serial) setSerialState('unsupported'); }, []);
-  useEffect(() => () => { if (pollTimerRef.current !== null) window.clearInterval(pollTimerRef.current); void readerRef.current?.cancel().catch(() => {}); writerRef.current?.releaseLock(); void portRef.current?.close().catch(() => {}); }, []);
+  useEffect(() => () => { if (pollTimerRef.current !== null) window.clearInterval(pollTimerRef.current); if (noResponseTimerRef.current !== null) window.clearTimeout(noResponseTimerRef.current); void readerRef.current?.cancel().catch(() => {}); writerRef.current?.releaseLock(); void portRef.current?.close().catch(() => {}); }, []);
 
   const savePrice = async () => {
     setError(''); setSuccess('');
@@ -93,8 +95,11 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
       // USB-to-serial adapters need this line raised before the scale replies.
       await port.setSignals?.({ requestToSend: true }).catch(() => {});
       if (!port.readable || !port.writable) throw new Error('Esta conexão não permite ler e consultar a balança. Confira o cabo ou adaptador e tente novamente.');
-      portRef.current = port; setHasScaleReading(false); setSerialState('connected');
+      portRef.current = port; setHasScaleReading(false); setHasSerialData(false); setLastRawData(''); setSerialState('connected');
       setSuccess('Conexão aberta. Aguardando leitura da balança…');
+      noResponseTimerRef.current = window.setTimeout(() => {
+        setError('A porta abriu, mas a balança não respondeu. Confira o cabo serial e a configuração da balança; use a mesma velocidade nos dois lados.');
+      }, 5000);
       const reader = port.readable.getReader(); readerRef.current = reader;
       const writer = port.writable.getWriter(); writerRef.current = writer;
       let bytes: number[] = [];
@@ -104,7 +109,9 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
       while (true) {
         const { value, done } = await reader.read(); if (done) break;
         if (!value) continue;
-        setLastRawData(displaySerialBytes(value));
+        if (noResponseTimerRef.current !== null) { window.clearTimeout(noResponseTimerRef.current); noResponseTimerRef.current = null; }
+        setHasSerialData(true);
+        setLastRawData((current) => (current + displaySerialBytes(value)).slice(-160));
         bytes.push(...value);
         while (bytes.length) {
           const start = bytes.indexOf(0x02);
@@ -141,6 +148,7 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
       else if (err instanceof Error && err.name !== 'NotReadableError') setError('Não foi possível conectar à balança. Confira se o cabo ou adaptador está conectado, se outro programa não está usando a porta e tente novamente.');
       else if (err instanceof Error) setError('A porta da balança está ocupada. Feche outros programas que possam estar usando a conexão e tente novamente.');
       if (pollTimerRef.current !== null) { window.clearInterval(pollTimerRef.current); pollTimerRef.current = null; }
+      if (noResponseTimerRef.current !== null) { window.clearTimeout(noResponseTimerRef.current); noResponseTimerRef.current = null; }
       await readerRef.current?.cancel().catch(() => {}); readerRef.current = null;
       writerRef.current?.releaseLock(); writerRef.current = null;
       if (portRef.current) await portRef.current.close().catch(() => {});
@@ -165,6 +173,7 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
 
   const disconnectScale = async () => {
     if (pollTimerRef.current !== null) { window.clearInterval(pollTimerRef.current); pollTimerRef.current = null; }
+    if (noResponseTimerRef.current !== null) { window.clearTimeout(noResponseTimerRef.current); noResponseTimerRef.current = null; }
     await readerRef.current?.cancel().catch(() => {}); readerRef.current = null;
     writerRef.current?.releaseLock(); writerRef.current = null;
     await portRef.current?.close().catch(() => {}); portRef.current = null; setHasScaleReading(false); setSerialState('disconnected');
@@ -231,10 +240,10 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
           <button className="buffet-secondary" onClick={savePrice} disabled={saving}>{saving ? <LoaderCircle className="ai-spinner" size={15}/> : <Check size={15}/>} Salvar preço</button>
         </section>
 
-        <section className="buffet-card buffet-scale-card"><div className="buffet-card-title"><span><Scale size={18}/></span><div><h2>Balança</h2><p>{serialState === 'connected' ? hasScaleReading ? 'Leitura recebida. Confira se o peso corresponde ao visor.' : 'Conexão aberta. Aguardando leitura da balança…' : serialState === 'unsupported' ? 'Para conectar, abra esta tela no Chrome ou Edge em um computador.' : 'Conecte a balança para preencher o peso automaticamente.'}</p></div></div>
+        <section className="buffet-card buffet-scale-card"><div className="buffet-card-title"><span><Scale size={18}/></span><div><h2>Balança</h2><p>{serialState === 'connected' ? hasScaleReading ? 'Leitura recebida. Confira se o peso corresponde ao visor.' : hasSerialData ? 'A balança respondeu, mas o peso não foi reconhecido. Confira os dados recebidos na ajuda.' : 'Porta aberta. Aguardando resposta da balança…' : serialState === 'unsupported' ? 'Para conectar, abra esta tela no Chrome ou Edge em um computador.' : 'Conecte a balança para preencher o peso automaticamente.'}</p></div></div>
           <div className={`buffet-scale-readout ${weight ? 'has-weight' : ''}`}><small>PESO DO PRATO</small><strong>{weight || '0,000'} <span>kg</span></strong><label htmlFor="buffet-weight">Você também pode digitar o peso em kg</label><input ref={weightRef} id="buffet-weight" inputMode="decimal" placeholder="0,000" value={weight} onChange={(e) => { weightSourceRef.current = 'manual'; setWeight(e.target.value); }}/></div>
           <div className="buffet-scale-actions">{serialState === 'connected' ? <button className="buffet-secondary" onClick={disconnectScale}><Plug size={15}/> Desconectar balança</button> : <button className="buffet-connect" onClick={connectScale}><Plug size={15}/> Conectar balança</button>}</div>
-          <details className="buffet-help"><summary><CircleHelp size={15}/> Configurações de conexão / Ajuda</summary><p>Na Systel Clipse, comece por 9600 bps. A indicação “conectada” confirma que o computador abriu a porta; o peso só aparece quando a balança responde. Se o último sinal continuar vazio, confira o cabo serial próprio para a Clipse e a configuração de comunicação da balança. A velocidade escolhida aqui precisa ser igual à configurada nela. Antes de atender, compare o peso desta tela com o visor.</p><div className="buffet-connection-settings"><label htmlFor="buffet-baud-rate">Velocidade de leitura</label><select id="buffet-baud-rate" value={baudRate} onChange={(event) => setBaudRate(Number(event.target.value) as 9600 | 4800 | 2400)} disabled={serialState === 'connected'}><option value={9600}>9600 bps (padrão)</option><option value={4800}>4800 bps</option><option value={2400}>2400 bps</option></select><span>Último sinal recebido da balança</span><code className="buffet-raw-data">{lastRawData || 'Ainda não recebemos dados da balança.'}</code></div></details>
+          <details className="buffet-help"><summary><CircleHelp size={15}/> Configurações de conexão / Ajuda</summary><p>Na Systel Clipse, comece por 9600 bps, 8 bits, sem paridade e 1 bit de parada. O sistema consulta o peso automaticamente e ativa o sinal RTS. “Porta aberta” só confirma a conexão com o computador; a balança precisa responder para o peso aparecer. Se não houver sinal, confira se o cabo é serial compatível com a Clipse e se a configuração da balança corresponde a 9600 bps. Antes de atender, compare o peso desta tela com o visor.</p><div className="buffet-connection-settings"><label htmlFor="buffet-baud-rate">Velocidade de leitura</label><select id="buffet-baud-rate" value={baudRate} onChange={(event) => setBaudRate(Number(event.target.value) as 9600 | 4800 | 2400)} disabled={serialState === 'connected'}><option value={9600}>9600 bps (padrão)</option><option value={4800}>4800 bps</option><option value={2400}>2400 bps</option></select><span>Último sinal recebido da balança</span><code className="buffet-raw-data">{lastRawData || 'Ainda não recebemos dados da balança.'}</code></div></details>
         </section>
 
         <section className="buffet-card buffet-entry-card"><div className="buffet-card-title"><span><Barcode size={18}/></span><div><h2>Registrar pesagem</h2><p>Digite ou leia o código da comanda. O valor será calculado pelo peso e pelo preço do quilo.</p></div></div>
