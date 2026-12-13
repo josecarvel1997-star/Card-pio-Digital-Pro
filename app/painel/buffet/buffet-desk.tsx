@@ -7,7 +7,7 @@ import { Barcode, Check, CircleAlert, CircleCheck, CircleDollarSign, CircleHelp,
 type Entry = { id: string; weight_grams: number; price_per_kg?: number; amount: number; created_at: string; product_name?: string };
 type Tab = { id: string; barcode: string; customer_label: string; total: number; created_at: string; service_tab_entries?: Entry[] };
 type WeightedProduct = { id: string; name: string; price: number | string };
-type SerialPort = { open: (options: { baudRate: number; dataBits: number; stopBits: number; parity: string }) => Promise<void>; readable: ReadableStream<Uint8Array> | null; writable: WritableStream<Uint8Array> | null; close: () => Promise<void> };
+type SerialPort = { open: (options: { baudRate: number; dataBits: number; stopBits: number; parity: string }) => Promise<void>; setSignals?: (signals: { requestToSend?: boolean }) => Promise<void>; readable: ReadableStream<Uint8Array> | null; writable: WritableStream<Uint8Array> | null; close: () => Promise<void> };
 type SerialNavigator = Navigator & { serial?: { requestPort: () => Promise<SerialPort> } };
 
 function readWeightKg(text: string) {
@@ -89,6 +89,9 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
     try {
       const port = await serial.requestPort();
       await port.open({ baudRate, dataBits: 8, stopBits: 1, parity: 'none' });
+      // Systel's serial test runs with RTS enabled ("none (RTS On)"). Some
+      // USB-to-serial adapters need this line raised before the scale replies.
+      await port.setSignals?.({ requestToSend: true }).catch(() => {});
       if (!port.readable || !port.writable) throw new Error('Esta conexão não permite ler e consultar a balança. Confira o cabo ou adaptador e tente novamente.');
       portRef.current = port; setHasScaleReading(false); setSerialState('connected');
       setSuccess('Conexão aberta. Aguardando leitura da balança…');
@@ -231,7 +234,7 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
         <section className="buffet-card buffet-scale-card"><div className="buffet-card-title"><span><Scale size={18}/></span><div><h2>Balança</h2><p>{serialState === 'connected' ? hasScaleReading ? 'Leitura recebida. Confira se o peso corresponde ao visor.' : 'Conexão aberta. Aguardando leitura da balança…' : serialState === 'unsupported' ? 'Para conectar, abra esta tela no Chrome ou Edge em um computador.' : 'Conecte a balança para preencher o peso automaticamente.'}</p></div></div>
           <div className={`buffet-scale-readout ${weight ? 'has-weight' : ''}`}><small>PESO DO PRATO</small><strong>{weight || '0,000'} <span>kg</span></strong><label htmlFor="buffet-weight">Você também pode digitar o peso em kg</label><input ref={weightRef} id="buffet-weight" inputMode="decimal" placeholder="0,000" value={weight} onChange={(e) => { weightSourceRef.current = 'manual'; setWeight(e.target.value); }}/></div>
           <div className="buffet-scale-actions">{serialState === 'connected' ? <button className="buffet-secondary" onClick={disconnectScale}><Plug size={15}/> Desconectar balança</button> : <button className="buffet-connect" onClick={connectScale}><Plug size={15}/> Conectar balança</button>}</div>
-          <details className="buffet-help"><summary><CircleHelp size={15}/> Configurações de conexão / Ajuda</summary><p>Conecte a balança ao computador com o cabo fornecido pelo fabricante. Se a conexão não funcionar, confira o cabo e tente outra velocidade de leitura. Antes de atender, compare o peso mostrado aqui com o visor da balança.</p><div className="buffet-connection-settings"><label htmlFor="buffet-baud-rate">Velocidade de leitura</label><select id="buffet-baud-rate" value={baudRate} onChange={(event) => setBaudRate(Number(event.target.value) as 9600 | 4800 | 2400)} disabled={serialState === 'connected'}><option value={9600}>9600 bps (padrão)</option><option value={4800}>4800 bps</option><option value={2400}>2400 bps</option></select><span>Último sinal recebido da balança</span><code className="buffet-raw-data">{lastRawData || 'Ainda não recebemos dados da balança.'}</code></div></details>
+          <details className="buffet-help"><summary><CircleHelp size={15}/> Configurações de conexão / Ajuda</summary><p>Na Systel Clipse, comece por 9600 bps. A indicação “conectada” confirma que o computador abriu a porta; o peso só aparece quando a balança responde. Se o último sinal continuar vazio, confira o cabo serial próprio para a Clipse e a configuração de comunicação da balança. A velocidade escolhida aqui precisa ser igual à configurada nela. Antes de atender, compare o peso desta tela com o visor.</p><div className="buffet-connection-settings"><label htmlFor="buffet-baud-rate">Velocidade de leitura</label><select id="buffet-baud-rate" value={baudRate} onChange={(event) => setBaudRate(Number(event.target.value) as 9600 | 4800 | 2400)} disabled={serialState === 'connected'}><option value={9600}>9600 bps (padrão)</option><option value={4800}>4800 bps</option><option value={2400}>2400 bps</option></select><span>Último sinal recebido da balança</span><code className="buffet-raw-data">{lastRawData || 'Ainda não recebemos dados da balança.'}</code></div></details>
         </section>
 
         <section className="buffet-card buffet-entry-card"><div className="buffet-card-title"><span><Barcode size={18}/></span><div><h2>Registrar pesagem</h2><p>Digite ou leia o código da comanda. O valor será calculado pelo peso e pelo preço do quilo.</p></div></div>
