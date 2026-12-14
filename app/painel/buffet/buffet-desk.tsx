@@ -32,6 +32,18 @@ function displaySerialBytes(bytes: Uint8Array) {
   }).join('').slice(-160);
 }
 
+function parseStableSystelFrame(bytes: number[]) {
+  // Protocol B (Clipse/Croma) has no STX/ETX delimiters: weight + e/i + XOR.
+  if (bytes.length < 7 || bytes.length > 9) return null;
+  const payload = bytes.slice(0, -1);
+  const checksum = payload.reduce((result, byte) => result ^ byte, 0);
+  if (bytes.at(-1) !== checksum) return null;
+  const text = new TextDecoder().decode(new Uint8Array(payload));
+  const match = text.match(/^(-?\d{3,6}(?:[.,]\d{1,3})?)([ei])$/i);
+  if (!match || match[2].toLowerCase() !== 'e') return null;
+  return readWeightKg(match[1]);
+}
+
 export function BuffetDesk({ establishmentId, establishmentName, initialPrice, weightedProducts, initialTabs, loadError }: { establishmentId: string; establishmentName: string; initialPrice: number | null; weightedProducts: WeightedProduct[]; initialTabs: Tab[]; loadError?: string }) {
   const [products, setProducts] = useState(weightedProducts);
   const [price, setPrice] = useState(String(weightedProducts[0]?.price ?? initialPrice ?? '').replace('.', ','));
@@ -61,6 +73,7 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
   const pollTimerRef = useRef<number | null>(null);
   const pollBusyRef = useRef(false);
   const noResponseTimerRef = useRef<number | null>(null);
+  const packetGapTimerRef = useRef<number | null>(null);
   const scaleRepeatLockRef = useRef<{ weightGrams: number; locked: boolean }>({ weightGrams: 0, locked: false });
   const weightSourceRef = useRef<'scale' | 'manual'>('manual');
   const priceNumber = Number(price.replace(',', '.'));
@@ -70,7 +83,7 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
   const estimate = Number.isFinite(activePriceNumber) && Number.isFinite(kg) ? kg * activePriceNumber : 0;
 
   useEffect(() => { if (!(navigator as SerialNavigator).serial) setSerialState('unsupported'); }, []);
-  useEffect(() => () => { if (pollTimerRef.current !== null) window.clearInterval(pollTimerRef.current); if (noResponseTimerRef.current !== null) window.clearTimeout(noResponseTimerRef.current); void readerRef.current?.cancel().catch(() => {}); void portRef.current?.close().catch(() => {}); }, []);
+  useEffect(() => () => { if (pollTimerRef.current !== null) window.clearInterval(pollTimerRef.current); if (noResponseTimerRef.current !== null) window.clearTimeout(noResponseTimerRef.current); if (packetGapTimerRef.current !== null) window.clearTimeout(packetGapTimerRef.current); void readerRef.current?.cancel().catch(() => {}); void portRef.current?.close().catch(() => {}); }, []);
 
   const savePrice = async () => {
     setError(''); setSuccess('');
@@ -104,13 +117,18 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
       }, 5000);
       const reader = port.readable.getReader(); readerRef.current = reader;
       let bytes: number[] = [];
+      let requestIndex = 0;
+      const requests = [new Uint8Array([0x05]), new Uint8Array([0x07, 0x07]), new Uint8Array([0x07])];
       const requestStableWeight = async () => {
         if (pollBusyRef.current || !port.writable) return;
         pollBusyRef.current = true;
         let writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
         try {
           writer = port.writable.getWriter();
-          await writer.write(new Uint8Array([0x05]));
+          // Clipse protocol varies by generation/configuration. Cycle through
+          // the documented stable-weight and live-weight requests.
+          await writer.write(requests[requestIndex % requests.length]);
+          requestIndex += 1;
         } catch (requestError) {
           console.debug('[buffet-scale] falha ao solicitar peso', requestError);
         } finally {
@@ -128,6 +146,17 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
         setHasSerialData(true);
         setLastRawData((current) => (current + displaySerialBytes(value)).slice(-160));
         bytes.push(...value);
+        if (packetGapTimerRef.current !== null) window.clearTimeout(packetGapTimerRef.current);
+        packetGapTimerRef.current = window.setTimeout(() => {
+          packetGapTimerRef.current = null;
+          const candidate = parseStableSystelFrame(bytes);
+          if (candidate !== null) {
+            applyScaleWeight(candidate);
+            bytes = [];
+          } else if (bytes.length > 0 && !bytes.includes(0x02) && !bytes.includes(0x03) && !bytes.includes(0x0d) && !bytes.includes(0x0a)) {
+            console.debug('[buffet-scale] quadro serial sem delimitador não reconhecido:', displaySerialBytes(new Uint8Array(bytes)));
+          }
+        }, 25);
         while (bytes.length) {
           const start = bytes.indexOf(0x02);
           if (start >= 0) {
@@ -145,15 +174,23 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
             const payload = new TextDecoder().decode(new Uint8Array(payloadBytes));
             const candidate = readWeightKg(payload);
             if (candidate !== null) applyScaleWeight(candidate);
+            if (packetGapTimerRef.current !== null) { window.clearTimeout(packetGapTimerRef.current); packetGapTimerRef.current = null; }
             continue;
           }
           const delimiter = bytes.findIndex((byte) => byte === 0x0d || byte === 0x0a || byte === 0x03);
           if (delimiter >= 0) {
-            const packet = bytes.splice(0, delimiter + 1).filter((byte) => byte >= 0x20 && byte <= 0x7e);
+            const rawPacket = bytes.splice(0, delimiter + 1);
+            const stableCandidate = parseStableSystelFrame(rawPacket);
+            const hasStabilityFlag = rawPacket.some((byte) => byte === 0x65 || byte === 0x69);
+            if (stableCandidate !== null) applyScaleWeight(stableCandidate);
+            else if (!hasStabilityFlag) {
+              const packet = rawPacket.filter((byte) => byte >= 0x20 && byte <= 0x7e);
+              const payload = new TextDecoder().decode(new Uint8Array(packet));
+              const candidate = readWeightKg(payload);
+              if (candidate !== null) applyScaleWeight(candidate);
+            }
             while (bytes[0] === 0x0d || bytes[0] === 0x0a) bytes.shift();
-            const payload = new TextDecoder().decode(new Uint8Array(packet));
-            const candidate = readWeightKg(payload);
-            if (candidate !== null) applyScaleWeight(candidate);
+            if (packetGapTimerRef.current !== null) { window.clearTimeout(packetGapTimerRef.current); packetGapTimerRef.current = null; }
             continue;
           }
           if (bytes.length > 128) bytes = bytes.slice(-64);
@@ -190,6 +227,7 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
   const disconnectScale = async () => {
     if (pollTimerRef.current !== null) { window.clearInterval(pollTimerRef.current); pollTimerRef.current = null; }
     if (noResponseTimerRef.current !== null) { window.clearTimeout(noResponseTimerRef.current); noResponseTimerRef.current = null; }
+    if (packetGapTimerRef.current !== null) { window.clearTimeout(packetGapTimerRef.current); packetGapTimerRef.current = null; }
     await readerRef.current?.cancel().catch(() => {}); readerRef.current = null;
     await portRef.current?.close().catch(() => {}); portRef.current = null; setHasScaleReading(false); setSerialState('disconnected');
   };
@@ -258,7 +296,7 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
         <section className="buffet-card buffet-scale-card"><div className="buffet-card-title"><span><Scale size={18}/></span><div><h2>Balança</h2><p>{serialState === 'connected' ? hasScaleReading ? 'Leitura recebida. Confira se o peso corresponde ao visor.' : hasSerialData ? 'A balança respondeu, mas o peso não foi reconhecido. Confira os dados recebidos na ajuda.' : 'Porta aberta. Aguardando resposta da balança…' : serialState === 'unsupported' ? 'Para conectar, abra esta tela no Chrome ou Edge em um computador.' : 'Conecte a balança para preencher o peso automaticamente.'}</p></div></div>
           <div className={`buffet-scale-readout ${weight ? 'has-weight' : ''}`}><small>PESO DO PRATO</small><strong>{weight || '0,000'} <span>kg</span></strong><label htmlFor="buffet-weight">Você também pode digitar o peso em kg</label><input ref={weightRef} id="buffet-weight" inputMode="decimal" placeholder="0,000" value={weight} onChange={(e) => { weightSourceRef.current = 'manual'; setWeight(e.target.value); }}/></div>
           <div className="buffet-scale-actions">{serialState === 'connected' ? <button className="buffet-secondary" onClick={disconnectScale}><Plug size={15}/> Desconectar balança</button> : <button className="buffet-connect" onClick={connectScale}><Plug size={15}/> Conectar balança</button>}</div>
-          <details className="buffet-help"><summary><CircleHelp size={15}/> Configurações de conexão / Ajuda</summary><p>Na Systel Clipse 15 BAT, verifique no menu da balança: Configuração → Impressão → Prt-1 e porta serial em 9600 bps, 8 bits, sem paridade e 1 bit de parada. O acesso à configuração pode pedir a senha padrão 1234, caso ela não tenha sido alterada. O sistema consulta o peso automaticamente. “Porta aberta” só confirma a conexão com o computador; o peso só aparece quando a balança responde. Se continuar sem sinal, confira se o cabo RS-232 está correto para a Clipse e se o adaptador serial aparece no computador. Antes de atender, compare o peso desta tela com o visor.</p><div className="buffet-connection-settings"><label htmlFor="buffet-baud-rate">Velocidade de leitura</label><select id="buffet-baud-rate" value={baudRate} onChange={(event) => setBaudRate(Number(event.target.value) as 9600 | 4800 | 2400)} disabled={serialState === 'connected'}><option value={9600}>9600 bps (padrão)</option><option value={4800}>4800 bps</option><option value={2400}>2400 bps</option></select><span>Último sinal recebido da balança</span><code className="buffet-raw-data">{lastRawData || 'Ainda não recebemos dados da balança.'}</code></div></details>
+          <details className="buffet-help"><summary><CircleHelp size={15}/> Configurações de conexão / Ajuda</summary><p>Na Systel Clipse 15 BAT, confira no menu da balança a opção de comunicação em Configuração → Impressão (Prt-1 ou Prt-2, conforme a versão) e a porta serial em 9600 bps, 8 bits, sem paridade e 1 bit de parada. O sistema tenta automaticamente os pedidos de leitura usados pelas versões Clipse. “Porta aberta” só confirma a conexão com o computador; confira se o peso desta tela acompanha o visor antes de registrar. Se não houver sinal recebido, verifique se o adaptador aparece no computador e se o cabo é serial RS-232 compatível com a pinagem Systel.</p><div className="buffet-connection-settings"><label htmlFor="buffet-baud-rate">Velocidade de leitura</label><select id="buffet-baud-rate" value={baudRate} onChange={(event) => setBaudRate(Number(event.target.value) as 9600 | 4800 | 2400)} disabled={serialState === 'connected'}><option value={9600}>9600 bps (padrão)</option><option value={4800}>4800 bps</option><option value={2400}>2400 bps</option></select><span>Último sinal recebido da balança</span><code className="buffet-raw-data">{lastRawData || 'Ainda não recebemos dados da balança.'}</code></div></details>
         </section>
 
         <section className="buffet-card buffet-entry-card"><div className="buffet-card-title"><span><Barcode size={18}/></span><div><h2>Registrar pesagem</h2><p>Digite ou leia o código da comanda. O valor será calculado pelo peso e pelo preço do quilo.</p></div></div>
