@@ -12,10 +12,12 @@ type SerialNavigator = Navigator & { serial?: { requestPort: () => Promise<Seria
 
 function readWeightKg(text: string) {
   const clean = text.replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim();
-  const matches = [...clean.matchAll(/(?:^|[^\d])(\d{1,3}[.,]\d{1,3}|\d{4,6})(?:\s*(?:kg|KG))?(?=$|[^\d])/gi)];
+  if (!clean || /(?:^|\b)(?:US|UNST|INST|MOTION|ERROR|ERR|OL|UNDER|OVER)(?:\b|$)/i.test(clean)) return null;
+  const matches = [...clean.matchAll(/(?:^|[^\d])([+-]?(?:\d+[.,]\d+|\d{3,6}))(?:\s*(?:kg|kgs))?(?=$|[^\d])/gi)];
   const token = matches.at(-1)?.[1];
-  if (!token) return null;
-  const value = /^\d+$/.test(token) ? Number(token) / 1000 : Number(token.replace(',', '.'));
+  if (!token || token.startsWith('-')) return null;
+  const numeric = token.replace(',', '.');
+  const value = /[.,]/.test(numeric) ? Number(numeric) : Number(numeric) / 1000;
   return Number.isFinite(value) && value >= 0 && value <= 100 ? value : null;
 }
 
@@ -56,8 +58,8 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
   const weightRef = useRef<HTMLInputElement>(null);
   const portRef = useRef<SerialPort | null>(null);
   const readerRef = useRef<ReadableStreamDefaultReader<Uint8Array> | null>(null);
-  const writerRef = useRef<WritableStreamDefaultWriter<Uint8Array> | null>(null);
   const pollTimerRef = useRef<number | null>(null);
+  const pollBusyRef = useRef(false);
   const noResponseTimerRef = useRef<number | null>(null);
   const scaleRepeatLockRef = useRef<{ weightGrams: number; locked: boolean }>({ weightGrams: 0, locked: false });
   const weightSourceRef = useRef<'scale' | 'manual'>('manual');
@@ -68,7 +70,7 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
   const estimate = Number.isFinite(activePriceNumber) && Number.isFinite(kg) ? kg * activePriceNumber : 0;
 
   useEffect(() => { if (!(navigator as SerialNavigator).serial) setSerialState('unsupported'); }, []);
-  useEffect(() => () => { if (pollTimerRef.current !== null) window.clearInterval(pollTimerRef.current); if (noResponseTimerRef.current !== null) window.clearTimeout(noResponseTimerRef.current); void readerRef.current?.cancel().catch(() => {}); writerRef.current?.releaseLock(); void portRef.current?.close().catch(() => {}); }, []);
+  useEffect(() => () => { if (pollTimerRef.current !== null) window.clearInterval(pollTimerRef.current); if (noResponseTimerRef.current !== null) window.clearTimeout(noResponseTimerRef.current); void readerRef.current?.cancel().catch(() => {}); void portRef.current?.close().catch(() => {}); }, []);
 
   const savePrice = async () => {
     setError(''); setSuccess('');
@@ -101,46 +103,59 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
         setError('A porta abriu, mas a balança não respondeu. Confira o cabo serial e a configuração da balança; use a mesma velocidade nos dois lados.');
       }, 5000);
       const reader = port.readable.getReader(); readerRef.current = reader;
-      const writer = port.writable.getWriter(); writerRef.current = writer;
       let bytes: number[] = [];
-      const requestStableWeight = () => { void writer.write(new Uint8Array([0x05])).catch(() => {}); };
-      requestStableWeight();
-      pollTimerRef.current = window.setInterval(requestStableWeight, 250);
+      const requestStableWeight = async () => {
+        if (pollBusyRef.current || !port.writable) return;
+        pollBusyRef.current = true;
+        let writer: WritableStreamDefaultWriter<Uint8Array> | null = null;
+        try {
+          writer = port.writable.getWriter();
+          await writer.write(new Uint8Array([0x05]));
+        } catch (requestError) {
+          console.debug('[buffet-scale] falha ao solicitar peso', requestError);
+        } finally {
+          writer?.releaseLock();
+          pollBusyRef.current = false;
+        }
+      };
+      void requestStableWeight();
+      pollTimerRef.current = window.setInterval(() => { void requestStableWeight(); }, 500);
       while (true) {
         const { value, done } = await reader.read(); if (done) break;
         if (!value) continue;
+        console.debug('[buffet-scale] dados brutos:', displaySerialBytes(value));
         if (noResponseTimerRef.current !== null) { window.clearTimeout(noResponseTimerRef.current); noResponseTimerRef.current = null; }
         setHasSerialData(true);
         setLastRawData((current) => (current + displaySerialBytes(value)).slice(-160));
         bytes.push(...value);
         while (bytes.length) {
           const start = bytes.indexOf(0x02);
-          if (start < 0) {
-            // Also accept scales configured to send a plain ASCII line without STX/ETX.
-            const end = bytes.findIndex((byte) => byte === 0x0d || byte === 0x0a);
-            if (end >= 0) {
-              const plain = new TextDecoder().decode(new Uint8Array(bytes.splice(0, end + 1).filter((byte) => byte >= 0x20 && byte <= 0x7e)));
-              const candidate = readWeightKg(plain);
-              if (candidate !== null) applyScaleWeight(candidate);
-              continue;
-            }
-            if (bytes.length > 128) bytes = bytes.slice(-64);
-            break;
-          }
-          if (start > 0) bytes.splice(0, start);
-          const end = bytes.indexOf(0x03, 1);
-          if (end < 0 || bytes.length <= end + 1) break;
-          const frame = bytes.splice(0, end + 2);
-          const payloadBytes = frame.slice(1, -2);
-          const checksum = frame.slice(0, -1).reduce((result, byte) => result ^ byte, 0);
-          const receivedChecksum = frame.at(-1);
-          if (receivedChecksum !== checksum) {
-            setError('A balança enviou uma leitura incompleta. Confira a conexão serial e tente novamente.');
+          const end = bytes.indexOf(0x03);
+          if (start >= 0 && (end < 0 || start <= end)) {
+            if (start > 0) bytes.splice(0, start);
+            const frameEnd = bytes.indexOf(0x03, 1);
+            if (frameEnd < 0) break;
+            const payloadBytes = bytes.splice(1, frameEnd - 1);
+            bytes.shift(); // STX
+            bytes.shift(); // ETX
+            const checksum = [0x02, ...payloadBytes, 0x03].reduce((result, byte) => result ^ byte, 0);
+            if (bytes.length && bytes[0] === checksum && ![0x02, 0x03, 0x0a, 0x0d].includes(bytes[0])) bytes.shift(); // Systel XOR byte; other models may omit it.
+            const payload = new TextDecoder().decode(new Uint8Array(payloadBytes));
+            const candidate = readWeightKg(payload);
+            if (candidate !== null) applyScaleWeight(candidate);
             continue;
           }
-          const payload = new TextDecoder().decode(new Uint8Array(payloadBytes));
-          const candidate = readWeightKg(payload);
-          if (candidate !== null) applyScaleWeight(candidate);
+          const delimiter = bytes.findIndex((byte) => byte === 0x0d || byte === 0x0a || byte === 0x03);
+          if (delimiter >= 0) {
+            const packet = bytes.splice(0, delimiter + 1).filter((byte) => byte >= 0x20 && byte <= 0x7e);
+            while (bytes[0] === 0x0d || bytes[0] === 0x0a) bytes.shift();
+            const payload = new TextDecoder().decode(new Uint8Array(packet));
+            const candidate = readWeightKg(payload);
+            if (candidate !== null) applyScaleWeight(candidate);
+            continue;
+          }
+          if (bytes.length > 128) bytes = bytes.slice(-64);
+          break;
         }
       }
     } catch (err) {
@@ -150,7 +165,6 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
       if (pollTimerRef.current !== null) { window.clearInterval(pollTimerRef.current); pollTimerRef.current = null; }
       if (noResponseTimerRef.current !== null) { window.clearTimeout(noResponseTimerRef.current); noResponseTimerRef.current = null; }
       await readerRef.current?.cancel().catch(() => {}); readerRef.current = null;
-      writerRef.current?.releaseLock(); writerRef.current = null;
       if (portRef.current) await portRef.current.close().catch(() => {});
       portRef.current = null; readerRef.current = null; setSerialState('disconnected');
     }
@@ -175,7 +189,6 @@ export function BuffetDesk({ establishmentId, establishmentName, initialPrice, w
     if (pollTimerRef.current !== null) { window.clearInterval(pollTimerRef.current); pollTimerRef.current = null; }
     if (noResponseTimerRef.current !== null) { window.clearTimeout(noResponseTimerRef.current); noResponseTimerRef.current = null; }
     await readerRef.current?.cancel().catch(() => {}); readerRef.current = null;
-    writerRef.current?.releaseLock(); writerRef.current = null;
     await portRef.current?.close().catch(() => {}); portRef.current = null; setHasScaleReading(false); setSerialState('disconnected');
   };
 
